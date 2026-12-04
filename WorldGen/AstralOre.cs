@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using MuckIlkMod.Core;
+using MuckIlkMod.Items;
+using MuckIlkMod.Systems;
+using MuckIlkMod.UI;
+using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
+
+namespace MuckIlkMod.WorldGen
+{
+    /// <summary>
+    /// Astral Crystals do not exist in the generated world: from the configured day on they fall from the sky each
+    /// morning. The host picks the spots; every client plays the meteor and builds the same minable node.
+    /// </summary>
+    public static class AstralOre
+    {
+        private const int FirstId = 2000000;
+        private const int MinimumPickaxeTier = 4;       // Adamantite pickaxe, Efsane Kazma, Omni-Tool
+        public const float FallSeconds = 2.2f;
+
+        private static int nextId = FirstId;
+        private static Mesh nodeMesh;
+        private static Material nodeMaterial;
+
+        public static void Init()
+        {
+            Session.Starting += () => nextId = FirstId;
+            ModNet.OnClient(NetOp.OreSpawn, (sender, packet) =>
+            {
+                int id = packet.ReadInt(), hp = packet.ReadInt();
+                Vector3 position = packet.ReadVector3();
+                AstralShower.Begin(id, hp, position, packet.ReadFloat());
+            });
+        }
+
+        /// <summary>Host only.</summary>
+        public static void SpawnNode(Vector3 position, float delay)
+        {
+            int id = nextId++;
+            ModNet.Broadcast(NetOp.OreSpawn, p =>
+            {
+                p.Write(id);
+                p.Write(ModConfig.AstralNodeHp.Value);
+                p.Write(position);
+                p.Write(delay);
+            });
+        }
+
+        public static int CountNodes()
+        {
+            int count = 0;
+            if (ResourceManager.Instance == null) return 0;
+            for (int id = FirstId; id < nextId; id++) if (ResourceManager.Instance.list.ContainsKey(id)) count++;
+            return count;
+        }
+
+        public static void Build(int id, int hp, Vector3 position)
+        {
+            ResourceManager resources = ResourceManager.Instance;
+            HitableRock template = FindTemplate();
+            if (resources == null || template == null || resources.list.ContainsKey(id)) return;
+
+            GameObject node = Object.Instantiate(template.gameObject, position, Quaternion.Euler(0f, id * 77f % 360f, 0f));
+            node.name = "Astral Crystal Node";
+            node.SetActive(true);
+            var rock = node.GetComponent<HitableRock>();
+            rock.entityName = "Astral Crystal";
+            rock.SetId(id);
+            rock.hp = rock.maxHp = hp;
+            rock.compatibleItem = InventoryItem.ItemType.Pickaxe;
+            rock.minTier = MinimumPickaxeTier;
+            rock.dropItem = AstralContent.AstralCrystal;
+            rock.dropTable = CreateLoot();
+
+            if (nodeMesh == null)
+            {
+                MeshBuilder model = AstralModels.Crystal(AstralModels.Astral, AstralModels.AstralLight, AstralModels.AstralDeep);
+                nodeMesh = model.ToMesh("AstralNode");
+                nodeMaterial = model.ToMaterial("AstralNode", Shader.Find("Standard"), 0.6f);
+            }
+            Vector3 scale = Vector3.one * 2.6f;
+            node.transform.localScale = scale;
+            rock.SetDefaultScale(scale);
+            node.GetComponentInChildren<MeshFilter>().sharedMesh = nodeMesh;
+            node.GetComponentInChildren<MeshRenderer>().sharedMaterial = nodeMaterial;
+            var body = node.GetComponent<SphereCollider>();
+            if (body != null)
+            {
+                body.center = new Vector3(0f, 0.2f, 0f);
+                body.radius = 0.75f;
+            }
+            node.transform.position = position + Vector3.up * 1.2f;
+            resources.AddObject(id, node);
+
+            // Beam and light are children, so they vanish with the mined crystal.
+            GameObject beacon = Vfx.Beacon(position, AstralModels.Astral, 130f, 0.8f, 0.22f);
+            beacon.transform.SetParent(node.transform, true);
+        }
+
+        private static LootDrop CreateLoot()
+        {
+            float yield = ModConfig.AstralYieldMultiplier.Value;
+            var loot = ScriptableObject.CreateInstance<LootDrop>();
+            loot.loot = new[]
+            {
+                new LootDrop.LootItems { item = AstralContent.AstralCrystal, amountMin = Mathf.Max(1, Mathf.RoundToInt(4f * yield)), amountMax = Mathf.Max(1, Mathf.RoundToInt(8f * yield)), dropChance = 1f },
+                new LootDrop.LootItems { item = AstralContent.VoidiumShard, amountMin = 1, amountMax = 2, dropChance = 0.5f },
+            };
+            return loot;
+        }
+
+        // Any ore works as a template; Obamium is preferred because of its size.
+        private static HitableRock FindTemplate()
+        {
+            HitableRock fallback = null;
+            foreach (HitableRock rock in Resources.FindObjectsOfTypeAll<HitableRock>())
+            {
+                if (rock == null || rock.gameObject.scene.IsValid() || rock.GetComponent<MeshFilter>() == null) continue;
+                if (rock.dropItem != null && string.Equals(rock.dropItem.name, "Obamium Ore", StringComparison.Ordinal)) return rock;
+                if (rock.compatibleItem == InventoryItem.ItemType.Pickaxe) fallback = rock;
+            }
+            if (fallback == null) Log.Error("No ore prefab found, Astral Crystals cannot be created.");
+            return fallback;
+        }
+
+        // Ordinary enemies rarely carry Voidium once the crystals have started to fall.
+        [HarmonyPatch(typeof(LootExtra), "DropMobLoot")]
+        private static class VoidiumDropPatch
+        {
+            private static void Postfix(Transform dropTransform)
+            {
+                if (Session.Day < ModConfig.AstralStartDay.Value || Random.value >= ModConfig.VoidiumDropChance.Value) return;
+                var mob = dropTransform.GetComponent<Mob>();
+                if (mob == null || mob.mobType == null || mob.mobType.behaviour == MobType.MobBehaviour.Neutral) return;
+                Bosses.EliteLoot.Drop(AstralContent.VoidiumShard, 1, dropTransform.position);
+            }
+        }
+    }
+
+    /// <summary>Daily schedule (host) and the meteor animation (everyone).</summary>
+    public sealed class AstralShower : MonoBehaviour
+    {
+        private sealed class Meteor
+        {
+            public int Id, Hp;
+            public Vector3 Target, From;
+            public float Start;
+            public float NextTrail;
+        }
+
+        private static readonly List<Meteor> falling = new List<Meteor>();
+        private int lastDay;
+
+        private void Awake()
+        {
+            Session.Starting += () =>
+            {
+                falling.Clear();
+                lastDay = 0;
+            };
+            Session.Ended += falling.Clear;
+        }
+
+        public static void Begin(int id, int hp, Vector3 target, float delay)
+        {
+            Vector2 slant = Random.insideUnitCircle.normalized * 60f;
+            falling.Add(new Meteor { Id = id, Hp = hp, Target = target, From = target + new Vector3(slant.x, 160f, slant.y), Start = Time.time + delay });
+        }
+
+        private void Update()
+        {
+            if (falling.Count > 0) Animate();
+            if (!Session.IsHost || !Session.InGame || GameManager.gameSettings.gameMode != GameSettings.GameMode.Survival) return;
+            int day = Session.Day;
+            if (day <= lastDay) return;
+            lastDay = day;
+            if (day >= ModConfig.AstralStartDay.Value) Shower();
+        }
+
+        public static void Shower()
+        {
+            float expected = ModConfig.AstralNodesPerDay.Value * ModConfig.AstralRarity.Value;
+            int count = Mathf.FloorToInt(expected) + (Random.value < expected - Mathf.Floor(expected) ? 1 : 0);
+            count = Mathf.Min(count, ModConfig.AstralMaxNodes.Value - AstralOre.CountNodes());
+            int landed = 0;
+            for (int i = 0; i < count; i++)
+            {
+                // Every other crystal comes down within reach of a player, the rest anywhere on the island.
+                PlayerManager player = GameRefs.RandomLivingPlayer();
+                Vector3 center = i % 2 == 0 && player != null ? player.transform.position : Vector3.zero;
+                Vector3 spot;
+                if (!GameRefs.TryFindSpawnPoint(center, i % 2 == 0 ? 60f : 0f, i % 2 == 0 ? 260f : 1200f, out spot)) continue;
+                if (Physics.CheckSphere(spot + Vector3.up * 2f, 2f, 1 << GameRefs.ObjectLayer, QueryTriggerInteraction.Ignore)) continue;
+                AstralOre.SpawnNode(spot, 1.5f + landed * 1.2f);
+                landed++;
+            }
+            if (landed == 0) return;
+            ServerSend.SendChatMessage(-1, "", "<color=#7fefff>" + landed + (landed == 1 ? " star has" : " stars have") + " fallen. Follow the beams of light!");
+            Banners.Everyone("Starfall", "Astral Crystals have landed on the island", AstralModels.Astral);
+        }
+
+        private static void Animate()
+        {
+            for (int i = falling.Count - 1; i >= 0; i--)
+            {
+                Meteor meteor = falling[i];
+                float t = (Time.time - meteor.Start) / AstralOre.FallSeconds;
+                if (t < 0f) continue;
+                if (t < 1f)
+                {
+                    if (Time.time < meteor.NextTrail) continue;
+                    meteor.NextTrail = Time.time + 0.025f;
+                    Vector3 position = Vector3.Lerp(meteor.From, meteor.Target, t * t);
+                    Vfx.Spark(position, Random.insideUnitSphere * 2f, AstralModels.Astral, 5f, 1.1f);
+                    Vfx.Spark(position, Random.insideUnitSphere, Color.white, 3f, 0.4f);
+                    continue;
+                }
+                falling.RemoveAt(i);
+                Log.Guard("Astral Crystal", () => AstralOre.Build(meteor.Id, meteor.Hp, meteor.Target));
+                Vfx.Explosion(meteor.Target, AstralModels.Astral, 7f);
+                Sfx.Play(Sfx.Rock, meteor.Target, 1f, 0.8f, 160f);
+                Vfx.Shake(meteor.Target, 70f, 0.5f);
+            }
+        }
+    }
+}

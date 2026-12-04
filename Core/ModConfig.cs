@@ -1,0 +1,168 @@
+using System.IO;
+using BepInEx;
+using BepInEx.Configuration;
+using UnityEngine;
+
+namespace MuckIlkMod.Core
+{
+    /// <summary>
+    /// All tunables, stored in BepInEx/config/MuckIlkMod.cfg (created on first launch).
+    /// [Host] settings are read on the host only; [All] settings must be identical for every player in a lobby.
+    /// </summary>
+    public static class ModConfig
+    {
+        public const string FileName = "MuckIlkMod.cfg";
+
+        // General
+        public static ConfigEntry<bool> VerboseLogging, UnlockRecipesImmediately, PerkChoiceOnChests;
+
+        // World generation
+        public static ConfigEntry<float> BossShrineMultiplier, BattleShrineMultiplier, LootChestMultiplier;
+
+        // Ore
+        public static ConfigEntry<int> AstralStartDay, AstralNodesPerDay, AstralMaxNodes, AstralNodeHp;
+        public static ConfigEntry<float> AstralRarity, VoidiumDropChance, AstralYieldMultiplier;
+
+        // Mini-bosses
+        public static ConfigEntry<bool> ArchetypeShrines, ArchetypeRaids;
+        public static ConfigEntry<int> RaidStartDay, RaidIntervalDays;
+        public static ConfigEntry<float> NightSpawnChance;
+        public static ConfigEntry<int> NightSpawnStartDay;
+        public static ConfigEntry<float> MiniBossHpMultiplier, MiniBossDamageMultiplier, MiniBossAbilityCooldown, MiniBossScale;
+
+        // Raid boss
+        public static ConfigEntry<bool> RaidBossNaturalSpawn;
+        public static ConfigEntry<int> RaidBossFirstDay, RaidBossIntervalDays, RaidBossMaxMinions;
+        public static ConfigEntry<float> RaidBossHpMultiplier, RaidBossDamageMultiplier, RaidBossEnrageThreshold, RaidBossEnrageSpeed;
+
+        // Scaling
+        public static ConfigEntry<bool> ScalingEnabled;
+        public static ConfigEntry<int> ScalingStartDay;
+        public static ConfigEntry<float> HpPerDay, DamagePerDay, LootPerDay, HpPerGearTier, DamagePerGearTier, LootPerGearTier;
+        public static ConfigEntry<float> MaxHpScale, MaxDamageScale, MaxLootScale;
+
+        // Player gear
+        public static ConfigEntry<float> AbilityCooldownMultiplier, AbilityDamageMultiplier;
+        public static ConfigEntry<float> CleaverCooldown, ScepterCooldown, EclipseCooldown;
+        public static ConfigEntry<float> AegisCooldown, AegisShield, AegisNovaDamage, SurgeLifesteal, SurgeSpeed, SurgeDuration;
+        public static ConfigEntry<float> PhoenixCooldown;
+
+        // Presentation
+        public static ConfigEntry<bool> ShowCooldownHud, ShowFloatingText, ShowBanners;
+        public static ConfigEntry<float> ParticleDensity, EffectVolume, ScreenShake;
+
+        // Debug
+        public static ConfigEntry<bool> DebugToolsEnabled;
+        public static ConfigEntry<KeyCode> DebugKey;
+
+        private static ConfigFile file;
+
+        public static void Init()
+        {
+            file = new ConfigFile(Path.Combine(Paths.ConfigPath, FileName), true);
+
+            const string general = "1 - General";
+            UnlockRecipesImmediately = Bind(general, "UnlockRecipesImmediately", true,
+                "Show this mod's recipes in the crafting stations from the start. If false they unlock when you first pick up an ingredient.");
+            PerkChoiceOnChests = Bind(general, "PerkChoiceOnChests", true,
+                "[Host] When the host opens a loot chest, pick one of three powerups instead of receiving a random one.");
+            VerboseLogging = Bind(general, "VerboseLogging", false,
+                "Write item tables, recipes and spawn positions to BepInEx/LogOutput.log.");
+
+            const string world = "2 - World Generation";
+            const string same = " [All] Every player in a lobby must use the same value, otherwise worlds differ.";
+            BossShrineMultiplier = Bind(world, "BossShrineMultiplier", 3f, "Number of normal boss shrines (Big Chunk, Gronk, Chief)." + same, 1f, 20f);
+            BattleShrineMultiplier = Bind(world, "BattleShrineMultiplier", 3f, "Number of three-mob battle shrines." + same, 1f, 20f);
+            LootChestMultiplier = Bind(world, "LootChestMultiplier", 3f, "Number of loot chests. Coloured Guardian shrines are never changed." + same, 1f, 20f);
+
+            const string ore = "3 - Astral Ore";
+            AstralStartDay = Bind(ore, "StartDay", 7, "[Host] First day on which Astral Crystals fall from the sky.", 0, 100);
+            AstralNodesPerDay = Bind(ore, "NodesPerDay", 4, "[Host] Crystals that land at the start of each day, before Rarity is applied.", 0, 40);
+            AstralRarity = Bind(ore, "Rarity", 1f, "[Host] Multiplier for the number of crystals per day. 0.5 = half as many, 2 = twice as many.", 0f, 10f);
+            AstralMaxNodes = Bind(ore, "MaxNodes", 20, "[Host] No new crystals land while this many are still standing.", 0, 100);
+            AstralNodeHp = Bind(ore, "NodeHealth", 2500, "[Host] Durability of one crystal. For comparison: an Obamium rock has 1500.", 100, 100000);
+            AstralYieldMultiplier = Bind(ore, "YieldMultiplier", 1f, "[Host] Multiplier for the Astral Crystals gained per node (base 4-8).", 0.1f, 10f);
+            VoidiumDropChance = Bind(ore, "VoidiumDropChance", 0.06f, "[Host] Chance that an ordinary enemy drops a Voidium Shard once crystals have started falling.", 0f, 1f);
+
+            const string mini = "4 - Mini-Bosses";
+            ArchetypeShrines = Bind(mini, "SpawnBeaconShrines", true, "[Host] Place one beacon-lit, single-use shrine per mini-boss archetype.");
+            ArchetypeRaids = Bind(mini, "RaidsEnabled", true, "[Host] Periodic raids in which a random archetype hunts the players.");
+            RaidStartDay = Bind(mini, "RaidStartDay", 10, "[Host] First raid day.", 1, 200);
+            RaidIntervalDays = Bind(mini, "RaidIntervalDays", 5, "[Host] Days between raids.", 1, 100);
+            NightSpawnStartDay = Bind(mini, "NightSpawnStartDay", 8, "[Host] First night on which an archetype can appear on its own.", 1, 200);
+            NightSpawnChance = Bind(mini, "NightSpawnChance", 0.15f, "[Host] Chance per night (from NightSpawnStartDay) that one random archetype appears.", 0f, 1f);
+            MiniBossHpMultiplier = Bind(mini, "HealthMultiplier", 1f, "[Host] Mini-boss health multiplier.", 0.1f, 20f);
+            MiniBossDamageMultiplier = Bind(mini, "DamageMultiplier", 1.25f, "[Host] Mini-boss damage multiplier (attacks and abilities).", 0.1f, 10f);
+            MiniBossAbilityCooldown = Bind(mini, "AbilityCooldownMultiplier", 1f, "[Host] Time between mini-boss abilities. Lower = more aggressive.", 0.25f, 5f);
+            MiniBossScale = Bind(mini, "Scale", 1.45f, "[All] Size of a mini-boss relative to the normal monster.", 1f, 3f);
+
+            const string raid = "5 - Raid Boss";
+            RaidBossNaturalSpawn = Bind(raid, "NaturalSpawn", true, "[Host] The Void Sovereign also arrives on its own. If false it only comes when a Void Sigil is used.");
+            RaidBossFirstDay = Bind(raid, "FirstDay", 12, "[Host] Night on which the Void Sovereign first arrives by itself.", 1, 500);
+            RaidBossIntervalDays = Bind(raid, "IntervalDays", 10, "[Host] Days between natural arrivals.", 1, 500);
+            RaidBossHpMultiplier = Bind(raid, "HealthMultiplier", 1f, "[Host] Raid boss health multiplier.", 0.1f, 20f);
+            RaidBossDamageMultiplier = Bind(raid, "DamageMultiplier", 1f, "[Host] Raid boss damage multiplier.", 0.1f, 10f);
+            RaidBossEnrageThreshold = Bind(raid, "EnrageThreshold", 0.5f, "[All] Health fraction at which phase 2 starts. The host decides; clients use it for the marker on the boss bar.", 0.05f, 0.95f);
+            RaidBossEnrageSpeed = Bind(raid, "EnrageAttackSpeed", 1.65f, "[All] How much faster the boss attacks in phase 2. The host decides; clients use it for the animation speed.", 1f, 4f);
+            RaidBossMaxMinions = Bind(raid, "MaxMinions", 5, "[Host] Most Voidlings alive at the same time in phase 2.", 0, 20);
+
+            const string scaling = "6 - Progression Scaling";
+            ScalingEnabled = Bind(scaling, "Enabled", true, "[Host] Scale enemies and loot by elapsed days and by the gear tier (0-6) of the living players.");
+            ScalingStartDay = Bind(scaling, "StartDay", 6, "[Host] Day scaling is added for every day after this one. The game's own difficulty curve stays active underneath.", 0, 200);
+            HpPerDay = Bind(scaling, "HealthPerDay", 0.02f, "[Host] Extra enemy health per day.", 0f, 1f);
+            DamagePerDay = Bind(scaling, "DamagePerDay", 0.01f, "[Host] Extra enemy damage per day.", 0f, 1f);
+            LootPerDay = Bind(scaling, "LootPerDay", 0.02f, "[Host] Extra enemy loot per day.", 0f, 1f);
+            HpPerGearTier = Bind(scaling, "HealthPerGearTier", 0.06f, "[Host] Extra enemy health per gear tier above 2.", 0f, 1f);
+            DamagePerGearTier = Bind(scaling, "DamagePerGearTier", 0.03f, "[Host] Extra enemy damage per gear tier above 2.", 0f, 1f);
+            LootPerGearTier = Bind(scaling, "LootPerGearTier", 0.08f, "[Host] Extra enemy loot per gear tier above 2.", 0f, 1f);
+            MaxHpScale = Bind(scaling, "MaxHealthScale", 2f, "[Host] Upper limit of the health scaler.", 1f, 20f);
+            MaxDamageScale = Bind(scaling, "MaxDamageScale", 1.5f, "[Host] Upper limit of the damage scaler.", 1f, 10f);
+            MaxLootScale = Bind(scaling, "MaxLootScale", 2f, "[Host] Upper limit of the loot scaler.", 1f, 10f);
+
+            const string gear = "7 - Legendary Gear";
+            AbilityCooldownMultiplier = Bind(gear, "AbilityCooldownMultiplier", 1f, "Multiplier for every weapon ability cooldown below.", 0.05f, 10f);
+            AbilityDamageMultiplier = Bind(gear, "AbilityDamageMultiplier", 1f, "Multiplier for every weapon ability's damage.", 0.1f, 10f);
+            CleaverCooldown = Bind(gear, "AstralCleaverCooldown", 7f, "Seconds between Astral Cleaver energy waves (right click).", 0.5f, 120f);
+            ScepterCooldown = Bind(gear, "VoidstormScepterCooldown", 11f, "Seconds between Voidstorm chain-lightning casts (right click).", 0.5f, 120f);
+            EclipseCooldown = Bind(gear, "EclipseBladeCooldown", 6f, "Seconds between Eclipse Blade rift dashes (right click).", 0.5f, 120f);
+            AegisCooldown = Bind(gear, "AstralAegisCooldown", 14f, "Astral set bonus: seconds between shield bursts.", 1f, 300f);
+            AegisShield = Bind(gear, "AstralAegisShield", 60f, "Astral set bonus: damage absorbed by one shield burst.", 0f, 1000f);
+            AegisNovaDamage = Bind(gear, "AstralAegisNovaDamage", 150f, "Astral set bonus: damage dealt to enemies around you by the burst.", 0f, 10000f);
+            SurgeLifesteal = Bind(gear, "AstralSurgeLifesteal", 0.03f, "Astral set bonus: fraction of critical-hit damage returned as health.", 0f, 1f);
+            SurgeSpeed = Bind(gear, "AstralSurgeSpeed", 0.3f, "Astral set bonus: extra movement speed after a critical hit.", 0f, 2f);
+            SurgeDuration = Bind(gear, "AstralSurgeDuration", 3f, "Astral set bonus: seconds the speed surge lasts.", 0f, 60f);
+            PhoenixCooldown = Bind(gear, "PhoenixEmberCooldown", 180f, "Seconds before the Phoenix Ember charm can save you again (each extra stack shortens it by 15%).", 5f, 3600f);
+
+            const string look = "8 - Audio and Visuals";
+            ShowCooldownHud = Bind(look, "ShowCooldownHud", true, "Show the ability cooldown indicator at the bottom centre of the screen.");
+            ShowFloatingText = Bind(look, "ShowFloatingText", true, "Show coloured status texts (RESIST, SLOWED, AEGIS...) in the world.");
+            ShowBanners = Bind(look, "ShowBanners", true, "Show cinematic announcement banners.");
+            ParticleDensity = Bind(look, "ParticleDensity", 1f, "Amount of particles used by this mod. Lower it on slow machines.", 0f, 2f);
+            EffectVolume = Bind(look, "EffectVolume", 0.8f, "Volume of this mod's sound effects, on top of the game's volume.", 0f, 1f);
+            ScreenShake = Bind(look, "ScreenShake", 1f, "Strength of screen shake caused by this mod (the game's own camera-shake option still applies).", 0f, 1f);
+
+            const string debug = "9 - Developer Tools";
+            DebugToolsEnabled = Bind(debug, "Enabled", false,
+                "Enable the testing panel and the chat command /muckmod_debug (spawn bosses, grant gear, change the day). Spawning needs host rights.");
+            DebugKey = file.Bind(debug, "ToggleKey", KeyCode.F8, "Key that opens the testing panel when Enabled is true.");
+        }
+
+        /// <summary>Re-reads the file, so edits made while the game runs can be applied from the debug panel.</summary>
+        public static void Reload() { file.Reload(); }
+
+        private static ConfigEntry<bool> Bind(string section, string key, bool value, string text)
+        {
+            return file.Bind(section, key, value, text);
+        }
+
+        private static ConfigEntry<float> Bind(string section, string key, float value, string text, float min, float max)
+        {
+            return file.Bind(section, key, value, new ConfigDescription(text, new AcceptableValueRange<float>(min, max)));
+        }
+
+        private static ConfigEntry<int> Bind(string section, string key, int value, string text, int min, int max)
+        {
+            return file.Bind(section, key, value, new ConfigDescription(text, new AcceptableValueRange<int>(min, max)));
+        }
+    }
+}

@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using HarmonyLib;
+using MuckIlkMod.Bosses;
+using MuckIlkMod.Core;
+using MuckIlkMod.Items;
+using MuckIlkMod.UI;
+using MuckIlkMod.WorldGen;
+using UnityEngine;
+
+namespace MuckIlkMod.Systems
+{
+    /// <summary>
+    /// Testing panel (F8 or /muckmod_debug). Off unless enabled in MuckIlkMod.cfg, and usable by the host only, so it can
+    /// never be used to cheat in somebody else's lobby.
+    /// </summary>
+    public sealed class DebugTools : MonoBehaviour
+    {
+        private const string Command = "muckmod_debug";
+        private const float PanelWidth = 560f;
+
+        private static DebugTools instance;
+        private static bool dayWasChanged;
+
+        private readonly StringBuilder text = new StringBuilder(768);
+        private bool open, invulnerable;
+        private string info = "";
+        private float nextInfo;
+        private GUIStyle box, header, label, button;
+
+        private void Awake()
+        {
+            instance = this;
+            Session.Starting += ResetState;
+            Session.Ended += ResetState;
+        }
+
+        private void ResetState()
+        {
+            open = invulnerable = dayWasChanged = false;
+        }
+
+        private static bool Allowed { get { return ModConfig.DebugToolsEnabled.Value && Session.IsHost && Session.InGame; } }
+
+        private void Update()
+        {
+            if (!ModConfig.DebugToolsEnabled.Value) return;
+            if (invulnerable) StatusEffects.Protect(0.5f);
+            if (Input.GetKeyDown(ModConfig.DebugKey.Value) || (open && Input.GetKeyDown(KeyCode.Escape))) Toggle();
+            if (!open) return;
+            ModalLock.FreeCursor();
+            if (Time.unscaledTime < nextInfo) return;
+            nextInfo = Time.unscaledTime + 0.5f;
+            info = Describe();
+        }
+
+        public static void Toggle()
+        {
+            if (instance == null) return;
+            if (instance.open)
+            {
+                instance.open = false;
+                ModalLock.Release(instance);
+                return;
+            }
+            if (!Allowed || ModalLock.IsOpen) return;
+            instance.open = true;
+            instance.nextInfo = 0f;
+            ModalLock.Acquire(instance, false);
+        }
+
+        // ---------------------------------------------------------------- actions
+
+        /// <summary>Spawns an archetype in front of the player. The raid boss goes through its normal ritual.</summary>
+        public static bool SpawnBoss(ArchetypeKind kind)
+        {
+            if (!Allowed) return false;
+            if (kind == ArchetypeKind.VoidSovereign) return RaidBoss.Summon(PlayerMovement.Instance.transform.position);
+            ArchetypeDef def = Archetypes.Get(kind);
+            Vector3 spot;
+            if (def == null || !GameRefs.TryFindSpawnPoint(PlayerMovement.Instance.transform.position, 12f, 24f, out spot)) return false;
+            if (EliteSpawner.Spawn(def, spot, def.IsMiniBoss ? Mob.BossType.BossShrine : Mob.BossType.None) < 0) return false;
+            if (def.IsMiniBoss) Banners.Everyone(def.Name, def.Warning, def.Tint);
+            return true;
+        }
+
+        private static void DamageRaidBoss()
+        {
+            EliteMob boss = RaidBoss.Current;
+            if (boss == null || RaidBoss.Immune) return;
+            Strike(boss.Hitable, Mathf.CeilToInt(boss.Hitable.maxHp * 0.25f));
+        }
+
+        private static void KillEnemies()
+        {
+            var targets = new List<HitableMob>();
+            GameRefs.CollectMobs(PlayerMovement.Instance.transform.position, 150f, targets);
+            foreach (HitableMob mob in targets) Strike(mob, mob.hp);
+        }
+
+        private static void Strike(HitableMob mob, int damage)
+        {
+            if (mob == null || mob.hp <= 0) return;
+            // Sent directly: resistances and crit effects should not distort a test command.
+            ClientSend.PlayerDamageMob(mob.GetId(), damage, 1f, (int)HitEffect.Normal, GameRefs.BodyCenter(mob), (int)PlayerStatus.WeaponHitType.Melee);
+        }
+
+        public static void Give(InventoryItem item, int amount)
+        {
+            if (item == null || !Allowed) return;
+            // Dropped at the feet, so a full inventory loses nothing.
+            EliteLoot.Drop(item, amount, PlayerMovement.Instance.transform.position);
+        }
+
+        private static void GiveArmor(ArmorPieceDef[] pieces)
+        {
+            foreach (ArmorPieceDef piece in pieces) Give(piece.Item, 1);
+        }
+
+        public static void GiveWeapons()
+        {
+            Give(AstralContent.Cleaver, 1);
+            Give(AstralContent.Scepter, 1);
+            Give(AstralContent.EclipseBlade, 1);
+            Give(AstralContent.OmniTool, 1);
+        }
+
+        private static void GiveMaterials()
+        {
+            foreach (InventoryItem item in new[] { AstralContent.AstralCrystal, AstralContent.AstralBar, AstralContent.VoidiumShard, AstralContent.VoidiumBar, AstralContent.AstralAlloy, PhasiumSet.Bar })
+                Give(item, 40);
+            foreach (BossGemDef gem in BossGems.All) Give(gem.Item, 3);
+            Give(AstralContent.ShadowEssence, 3);
+            Give(AstralContent.VoidSigil, 1);
+            Give(AstralContent.VoidHeart, 2);
+            Give(ItemRegistry.Find("Dark Oak Wood"), 60);
+            Give(ItemRegistry.Find("Coal"), 60);
+        }
+
+        private static void GiveCharms()
+        {
+            foreach (Powerup charm in CharmRegistry.Choices()) PerkChoiceUI.DropPowerup(charm.id, PlayerMovement.Instance.transform.position + Vector3.up);
+        }
+
+        /// <summary>Jumps to the morning of a day. The game then runs its own "new day" logic.</summary>
+        public static void SetDay(int day)
+        {
+            if (!Allowed) return;
+            var loop = FindObjectOfType<GameLoop>();
+            if (loop == null) return;
+            day = Mathf.Max(0, day);
+            dayWasChanged = true;
+            loop.currentDay = day - 1;
+            SetClock(day, 0.02f);
+        }
+
+        private static void SetClock(int day, float time)
+        {
+            DayCycle.time = time;
+            AccessTools.PropertySetter(typeof(DayCycle), "totalTime").Invoke(null, new object[] { day + time });
+        }
+
+        private static void Heal()
+        {
+            PlayerStatus status = PlayerStatus.Instance;
+            status.hp = status.maxHp;
+            status.shield = status.maxShield;
+            status.hunger = status.maxHunger;
+            Cooldowns.ResetAll();
+        }
+
+        private string Describe()
+        {
+            ProgressionScaler.Recalculate();
+            text.Length = 0;
+            text.Append("Day ").Append(Session.Day).Append("   time ").Append(F(DayCycle.time)).Append(DayCycle.time > 0.5f ? " (night)" : " (day)")
+                .Append("   difficulty ").Append(GameManager.gameSettings.difficulty).Append('\n');
+            text.Append("Gear tier ").Append(F(ProgressionScaler.GearTier)).Append(" / ").Append(F(ProgressionScaler.MaxTier))
+                .Append("   mod scaling: health x").Append(F(ProgressionScaler.Health)).Append("  damage x").Append(F(ProgressionScaler.Damage))
+                .Append("  loot x").Append(F(ProgressionScaler.Loot)).Append('\n');
+            text.Append("Total enemy health x").Append(F(GameManager.instance.MobHpMultiplier() * ProgressionScaler.Health))
+                .Append("  damage x").Append(F(GameManager.instance.MobDamageMultiplier())).Append('\n');
+            text.Append("Raid boss: ").Append(RaidBoss.State).Append("   hazards ").Append(Hazards.ActiveCount)
+                .Append("   crystals ").Append(AstralOre.CountNodes()).Append('\n');
+            foreach (EliteMob elite in EliteMob.Living)
+                if (elite != null && elite.Hitable != null)
+                    text.Append("  ").Append(elite.Def.Name).Append("  ").Append(elite.Hitable.hp).Append(" / ").Append(elite.Hitable.maxHp).Append('\n');
+            text.Append("Patches ").Append(PatchRunner.Applied).Append(" applied, ").Append(PatchRunner.Failed.Count).Append(" failed");
+            return text.ToString();
+        }
+
+        private static string F(float value) { return value.ToString("0.##", CultureInfo.InvariantCulture); }
+
+        // ---------------------------------------------------------------- panel
+
+        private void OnGUI()
+        {
+            if (!open) return;
+            if (!Allowed)
+            {
+                Toggle();
+                return;
+            }
+            EnsureStyles();
+            float scale = Screen.height / 1080f;
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            GUILayout.BeginArea(new Rect(30f, 60f, PanelWidth, 960f), box);
+            GUILayout.Label("Muck Ascendant " + KatanaPlugin.Version + " - test panel", header);
+            GUILayout.Label(info, label);
+
+            GUILayout.Label("Bosses", header);
+            GUILayout.BeginHorizontal();
+            foreach (ArchetypeDef def in Archetypes.All)
+                if (def.IsMiniBoss) Button(def.Name, () => SpawnBoss(def.Kind));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            Button("Void Sovereign", () => SpawnBoss(ArchetypeKind.VoidSovereign));
+            Button("Voidling", () => SpawnBoss(ArchetypeKind.Voidling));
+            Button("Raid boss -25%", DamageRaidBoss);
+            Button("Kill enemies", KillEnemies);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Gear (dropped at your feet)", header);
+            GUILayout.BeginHorizontal();
+            Button("Phasium set", () => GiveArmor(PhasiumSet.Pieces));
+            Button("Astral set", () => GiveArmor(AstralContent.Armor));
+            Button("Legendaries", GiveWeapons);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            Button("Materials", GiveMaterials);
+            Button("Charms", GiveCharms);
+            Button("Heal + cooldowns", Heal);
+            Button(invulnerable ? "God mode: ON" : "God mode: off", () => invulnerable = !invulnerable);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("World", header);
+            GUILayout.BeginHorizontal();
+            Button("Day -1", () => SetDay(Session.Day - 1));
+            Button("Day +1", () => SetDay(Session.Day + 1));
+            Button("Day 7", () => SetDay(7));
+            Button("Day 10", () => SetDay(10));
+            Button("Day 12", () => SetDay(12));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            Button("Morning", () => SetClock(Session.Day, 0.05f));
+            Button("Night", () => SetClock(Session.Day, 0.56f));
+            Button("Starfall", AstralShower.Shower);
+            Button("Reload config", ModConfig.Reload);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Close: " + ModConfig.DebugKey.Value + " or Esc.  Time changes are only seen by the host.", label);
+            GUILayout.EndArea();
+            GUI.matrix = previous;
+        }
+
+        private void Button(string caption, Action action)
+        {
+            if (!GUILayout.Button(caption, button, GUILayout.Height(34f))) return;
+            Log.Guard("Debug: " + caption, action);
+            nextInfo = 0f;
+        }
+
+        private void EnsureStyles()
+        {
+            if (box != null) return;
+            var background = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+            background.SetPixel(0, 0, new Color(0.06f, 0.05f, 0.10f, 0.93f));
+            background.Apply();
+            box = new GUIStyle { normal = { background = background }, padding = new RectOffset(16, 16, 12, 12) };
+            header = new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.55f, 0.92f, 1f) }, margin = new RectOffset(0, 0, 10, 4) };
+            label = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, normal = { textColor = new Color(0.92f, 0.92f, 0.96f) } };
+            button = new GUIStyle(GUI.skin.button) { fontSize = 15 };
+        }
+
+        // ---------------------------------------------------------------- chat command
+
+        private static void Run(string[] words)
+        {
+            if (!ModConfig.DebugToolsEnabled.Value)
+            {
+                Say("Test tools are off. Set Enabled = true under [9 - Developer Tools] in BepInEx/config/MuckIlkMod.cfg");
+                return;
+            }
+            if (!Allowed)
+            {
+                Say("Only the host can use the test tools, and only during a match.");
+                return;
+            }
+            string verb = words.Length > 1 ? words[1].ToLowerInvariant() : "";
+            string argument = words.Length > 2 ? words[2].ToLowerInvariant() : "";
+            int day;
+            if (verb.Length == 0) Toggle();
+            else if (verb == "boss")
+            {
+                foreach (ArchetypeDef def in Archetypes.All)
+                {
+                    if (argument.Length == 0 || def.Name.ToLowerInvariant().IndexOf(argument, StringComparison.Ordinal) < 0) continue;
+                    Say(SpawnBoss(def.Kind) ? def.Name + " spawned." : def.Name + " could not be spawned here.");
+                    return;
+                }
+                Say("Bosses: inferno, frost, shadow, colossus, sovereign, voidling");
+            }
+            else if (verb == "gear")
+            {
+                GiveArmor(AstralContent.Armor);
+                GiveWeapons();
+                Say("Astral set and legendaries dropped.");
+            }
+            else if (verb == "day" && int.TryParse(argument, NumberStyles.Integer, CultureInfo.InvariantCulture, out day)) SetDay(day);
+            else if (verb == "info")
+            {
+                // One message per line, because the chat cuts long messages off.
+                foreach (string line in instance.Describe().Split('\n')) Say(line);
+            }
+            else Say("/" + Command + " [boss <name> | gear | day <n> | info]");
+        }
+
+        private static void Say(string message)
+        {
+            if (ChatBox.Instance != null) ChatBox.Instance.AppendMessage(-1, "<color=#7fefff>" + message + "<color=white>", "");
+        }
+
+        [HarmonyPatch(typeof(ChatBox), "ChatCommand")]
+        private static class ChatCommandPatch
+        {
+            private static bool Prefix(ChatBox __instance, string message)
+            {
+                if (string.IsNullOrEmpty(message)) return true;
+                string[] words = message.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length == 0 || !string.Equals(words[0], "/" + Command, StringComparison.OrdinalIgnoreCase)) return true;
+                clearMessage(__instance);
+                Log.Guard("Debug command", () => Run(words));
+                return false;
+            }
+        }
+
+        private static readonly Action<ChatBox> clearMessage = AccessTools.MethodDelegate<Action<ChatBox>>(AccessTools.Method(typeof(ChatBox), "ClearMessage"));
+
+        // A day reached with the panel must not end up in the player's "longest survived" statistic.
+        [HarmonyPatch(typeof(AchievementManager), "NewDay")]
+        private static class DayStatisticPatch
+        {
+            private static bool Prefix() { return !dayWasChanged; }
+        }
+    }
+}

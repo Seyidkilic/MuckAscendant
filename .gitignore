@@ -1,0 +1,29 @@
+# Build output (also contains copies of game and BepInEx assemblies, which must not be published)
+bin/
+obj/
+
+# IDE and user files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Temporary and preview files
+*.tmp
+*.temp
+*.bak
+*.log
+*~
+tmp/
+temp/
+preview/
+previews/
+*_preview.*
+*.preview.*
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local backup of the 2.0.0 sources
+original_source_v2.0.0.zip
