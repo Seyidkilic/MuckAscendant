@@ -137,9 +137,13 @@ namespace MuckIlkMod.Items
         {
             private static void Postfix(Player __instance)
             {
-                int[] worn = __instance.armor;
-                if (worn != null && worn.Length >= 4 && IsFullSet(Pieces, worn[0], worn[1], worn[2], worn[3]))
-                    __instance.totalArmor = BoostedArmor(__instance.totalArmor);
+                try
+                {
+                    int[] worn = __instance != null ? __instance.armor : null;
+                    if (worn != null && worn.Length >= 4 && IsFullSet(Pieces, worn[0], worn[1], worn[2], worn[3]))
+                        __instance.totalArmor = BoostedArmor(__instance.totalArmor);
+                }
+                catch (System.Exception e) { Log.PatchFailed("Player.UpdateArmor (Phasium)", e); }
             }
         }
 
@@ -148,10 +152,14 @@ namespace MuckIlkMod.Items
         {
             private static void Postfix(PlayerStatus __instance)
             {
-                if (!IsFullSet(Pieces, __instance.armor)) return;
-                __instance.currentSpeedArmorMultiplier = 1f + SetSpeedBonus;
-                // Keeps the armor bar and the stats page in line with what the host calculates.
-                if (armorTotal != null) armorTotal(__instance) = BoostedArmor(Mathf.RoundToInt(armorTotal(__instance)));
+                try
+                {
+                    if (__instance == null || !IsFullSet(Pieces, __instance.armor)) return;
+                    __instance.currentSpeedArmorMultiplier = 1f + SetSpeedBonus;
+                    // Keeps the armor bar and the stats page in line with what the host calculates.
+                    if (armorTotal != null) armorTotal(__instance) = BoostedArmor(Mathf.RoundToInt(armorTotal(__instance)));
+                }
+                catch (System.Exception e) { Log.PatchFailed("PlayerStatus.CheckArmorSetBonus (Phasium)", e); }
             }
         }
     }

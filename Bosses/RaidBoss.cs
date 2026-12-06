@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using HarmonyLib;
 using MuckIlkMod.Core;
 using MuckIlkMod.Items;
 using MuckIlkMod.Systems;
@@ -54,13 +55,18 @@ namespace MuckIlkMod.Bosses
             Session.Ended += ResetState;
             ModNet.OnClient(NetOp.BossState, (sender, packet) =>
             {
-                int id = packet.ReadInt();
-                var state = (RaidState)packet.ReadInt();
-                Enter(id, state, packet.ReadVector3());
+                int id = NetRead.Int(packet, -1, int.MaxValue, "mob");
+                var state = NetRead.Enum<RaidState>(packet, "state");
+                Vector3 position = NetRead.Position(packet, "position");
+                Enter(id, state, position);
             });
             ModNet.OnHost(NetOp.RequestSummon, (sender, packet) =>
             {
-                Vector3 position = packet.ReadVector3();
+                Vector3 position = NetRead.Position(packet, "position");
+                // The host's own view of that player wins over a position that is far off (lag, or a bad message).
+                PlayerManager player;
+                if (GameManager.players != null && GameManager.players.TryGetValue(sender, out player) && player != null
+                    && (player.transform.position - position).sqrMagnitude > 60f * 60f) position = player.transform.position;
                 if (Summon(position)) return;
                 EliteLoot.Drop(AstralContent.VoidSigil, 1, position);       // nothing happened: hand the sigil back
             });
@@ -177,6 +183,30 @@ namespace MuckIlkMod.Bosses
                     Vfx.Beam(position, position + Vector3.up * 200f, AstralModels.Astral, 9f, 2.5f);
                     Vfx.Shake(position, 120f, 1f);
                     break;
+            }
+        }
+
+        // Players stop hitting while the boss is immune, but a hit sent just before their game learned about the new state
+        // still reaches the host. The host's state decides, so the boss is never hurt during its intro or transition.
+        [HarmonyPatch(typeof(ServerHandle), "PlayerDamageMob")]
+        private static class HostImmunityPatch
+        {
+            private static bool Prefix(Packet packet)
+            {
+                if (!Immune || packet == null || GameRefs.PacketReadPos == null) return true;
+                int start = GameRefs.PacketReadPos(packet);
+                try
+                {
+                    if (!NetRead.Has(packet, 4)) return true;
+                    EliteMob boss = EliteMob.Find(packet.ReadInt());
+                    return boss == null || boss.Def == null || boss.Def.Kind != ArchetypeKind.VoidSovereign;
+                }
+                catch (System.Exception e)
+                {
+                    Log.PatchFailed("ServerHandle.PlayerDamageMob (raid immunity)", e);
+                    return true;
+                }
+                finally { GameRefs.PacketReadPos(packet) = start; }
             }
         }
 

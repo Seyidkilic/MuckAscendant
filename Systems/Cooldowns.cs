@@ -22,18 +22,30 @@ namespace MuckIlkMod.Systems
             Accent = accent;
         }
 
-        public bool Ready { get { return Time.time >= readyAt; } }
-        public float Remaining { get { return Mathf.Max(0f, readyAt - Time.time); } }
+        public bool Ready { get { return Remaining <= 0f; } }
+
+        public float Remaining
+        {
+            get
+            {
+                float left = readyAt - Time.time;
+                // A timer can never wait longer than its own duration; anything else is a stale value (clock jump,
+                // a timer started in an earlier match) and would otherwise keep the ability locked for good.
+                if (left > duration + 0.5f) readyAt = Time.time + duration;
+                return Mathf.Max(0f, readyAt - Time.time);
+            }
+        }
         /// <summary>1 right after use, 0 when ready.</summary>
         public float Fraction { get { return Mathf.Clamp01(Remaining / duration); } }
 
         public void Start(float seconds)
         {
-            duration = Mathf.Max(0.01f, seconds);
+            if (float.IsNaN(seconds) || float.IsInfinity(seconds)) seconds = 1f;
+            duration = Mathf.Clamp(seconds, 0.01f, 3600f);
             readyAt = Time.time + duration;
         }
 
-        public void Reduce(float seconds) { readyAt -= seconds; }
+        public void Reduce(float seconds) { if (seconds > 0f && !float.IsNaN(seconds)) readyAt -= seconds; }
 
         public void Reset()
         {
@@ -55,6 +67,7 @@ namespace MuckIlkMod.Systems
         public static void Init()
         {
             Session.Starting += ResetAll;
+            Session.Ended += ResetAll;
         }
 
         public static void ResetAll()

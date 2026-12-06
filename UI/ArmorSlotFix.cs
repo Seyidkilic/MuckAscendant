@@ -1,14 +1,18 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using MuckIlkMod.Core;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace MuckIlkMod.UI
 {
     /// <summary>
-    /// The dark helmet/shirt/pants/boots/arrow/shield silhouettes are not separate images: they are painted into the
-    /// background texture of those slots, so an equipped item's icon can only cover them by accident. While a slot is
-    /// occupied its background is therefore switched to the plain inventory slot, and back when it is emptied.
+    /// The dark helmet/torso/pants/boots/arrow/shield silhouettes are the background image of those slots themselves
+    /// (the RawImage on the cell's own object; the cell's "slot" field is only the hover overlay above it). An equipped
+    /// item's icon does not fill the whole slot, so the silhouette showed around it and looked like a misplaced second
+    /// icon, which was very visible with the bright Astral pieces. While a slot is occupied its background is therefore
+    /// switched to the plain inventory slot, and back to the silhouette when it is emptied.
     /// </summary>
     public static class ArmorSlotFix
     {
@@ -27,6 +31,12 @@ namespace MuckIlkMod.UI
             plain = null;
         }
 
+        /// <summary>The background image that carries the silhouette, or null.</summary>
+        private static RawImage Background(InventoryCell cell)
+        {
+            return cell != null ? cell.GetComponent<RawImage>() : null;
+        }
+
         private static Texture PlainSlot()
         {
             if (plain != null) return plain;
@@ -34,8 +44,10 @@ namespace MuckIlkMod.UI
             if (inventory == null || inventory.cells == null) return null;
             foreach (InventoryCell cell in inventory.cells)
             {
-                if (cell == null || cell.slot == null || cell.slot.texture == null || IsTagged(cell)) continue;
-                plain = cell.slot.texture;
+                if (cell == null || IsTagged(cell) || cell.cellType != InventoryCell.CellType.Inventory) continue;
+                RawImage background = Background(cell);
+                if (background == null || background.texture == null) continue;
+                plain = background.texture;
                 break;
             }
             return plain;
@@ -48,18 +60,26 @@ namespace MuckIlkMod.UI
         {
             private static void Postfix(InventoryCell __instance)
             {
-                // Only slots restricted to a kind of item (armor, arrows, left hand) have a silhouette.
-                if (__instance.slot == null || !IsTagged(__instance)) return;
-
-                Texture original;
-                if (!silhouettes.TryGetValue(__instance, out original))
-                {
-                    original = __instance.slot.texture;
-                    silhouettes.Add(__instance, original);
-                }
-                Texture empty = __instance.currentItem != null ? PlainSlot() : null;
-                __instance.slot.texture = empty != null ? empty : original;
+                try { Apply(__instance); }
+                catch (Exception e) { Log.PatchFailed("InventoryCell.UpdateCell", e); }
             }
+        }
+
+        private static void Apply(InventoryCell cell)
+        {
+            // Only slots restricted to a kind of item (armor, arrows, left hand) have a silhouette.
+            if (cell == null || !IsTagged(cell)) return;
+            RawImage background = Background(cell);
+            if (background == null) return;
+
+            Texture original;
+            if (!silhouettes.TryGetValue(cell, out original) || original == null)
+            {
+                original = background.texture;
+                silhouettes[cell] = original;
+            }
+            Texture empty = cell.currentItem != null ? PlainSlot() : null;
+            background.texture = empty != null ? empty : original;
         }
     }
 }

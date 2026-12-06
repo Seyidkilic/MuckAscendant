@@ -53,6 +53,7 @@ namespace MuckIlkMod.Systems
             Cooldowns.Aegis.Start(ModConfig.AegisCooldown.Value);
             shield = Mathf.RoundToInt(ModConfig.AegisShield.Value);
             shieldUntil = Time.time + ShieldSeconds;
+            if (PlayerMovement.Instance == null) return;
             Vector3 position = PlayerMovement.Instance.transform.position;
             PlayerFx.Play(PlayerFxKind.Aegis, position, position);
             Combat.DealAround(position, NovaRadius, ModConfig.AegisNovaDamage.Value, HitEffect.Electro);
@@ -75,13 +76,17 @@ namespace MuckIlkMod.Systems
         {
             private static void Postfix(PlayerStatus __instance)
             {
-                bool full = PhasiumSet.IsFullSet(AstralContent.Armor, __instance.armor);
-                if (full && !AstralActive && Session.InGame)
+                try
                 {
-                    FloatingText.Show(Combat.InFrontOfPlayer(), "ASTRAL SET COMPLETE", aegisColor, 1f);
-                    Sfx.PlayFlat(Sfx.Reward, 0.7f, 1.1f);
+                    bool full = __instance != null && PhasiumSet.IsFullSet(AstralContent.Armor, __instance.armor);
+                    if (full && !AstralActive && Session.InGame)
+                    {
+                        FloatingText.Show(Combat.InFrontOfPlayer(), "ASTRAL SET COMPLETE", aegisColor, 1f);
+                        Sfx.PlayFlat(Sfx.Reward, 0.7f, 1.1f);
+                    }
+                    AstralActive = full;
                 }
-                AstralActive = full;
+                catch (System.Exception e) { Log.PatchFailed("PlayerStatus.CheckArmorSetBonus (Astral)", e); }
             }
         }
     }

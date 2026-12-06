@@ -56,10 +56,12 @@ namespace MuckIlkMod.Systems
         {
             float sum = 0f;
             int count = 0;
+            if (GameManager.players == null || Server.clients == null) return 0f;
             foreach (PlayerManager player in GameManager.players.Values)
             {
                 Client client;
-                if (player == null || player.dead || !Server.clients.TryGetValue(player.id, out client) || client.player == null) continue;
+                // A player who left in the middle of the match leaves an empty (null) slot behind.
+                if (player == null || player.dead || !Server.clients.TryGetValue(player.id, out client) || client == null || client.player == null) continue;
                 int weapon;
                 bestWeapon.TryGetValue(player.id, out weapon);
                 float armorTier = Mathf.Clamp(client.player.totalArmor / ArmorPerTier, 0f, MaxTier);
@@ -76,10 +78,14 @@ namespace MuckIlkMod.Systems
         {
             private static void Postfix(int fromClient, int objectID)
             {
-                InventoryItem item;
-                if (ItemManager.Instance == null || !ItemManager.Instance.allItems.TryGetValue(objectID, out item) || item == null) return;
-                int known;
-                if (!bestWeapon.TryGetValue(fromClient, out known) || item.attackDamage > known) bestWeapon[fromClient] = item.attackDamage;
+                try
+                {
+                    InventoryItem item;
+                    if (ItemManager.Instance == null || !ItemManager.Instance.allItems.TryGetValue(objectID, out item) || item == null) return;
+                    int known;
+                    if (!bestWeapon.TryGetValue(fromClient, out known) || item.attackDamage > known) bestWeapon[fromClient] = item.attackDamage;
+                }
+                catch (System.Exception e) { Log.PatchFailed("ServerSend.WeaponInHand", e); }
             }
         }
 
@@ -89,8 +95,13 @@ namespace MuckIlkMod.Systems
         {
             private static void Prefix(MobSpawner __instance, int mobType, ref float bossMultiplier)
             {
-                if (Health <= 1f || mobType < 0 || mobType >= __instance.allMobs.Length) return;
-                if (__instance.allMobs[mobType].behaviour != MobType.MobBehaviour.Neutral) bossMultiplier *= Health;
+                try
+                {
+                    if (Health <= 1f || __instance == null || __instance.allMobs == null || mobType < 0 || mobType >= __instance.allMobs.Length) return;
+                    MobType type = __instance.allMobs[mobType];
+                    if (type != null && type.behaviour != MobType.MobBehaviour.Neutral) bossMultiplier *= Health;
+                }
+                catch (System.Exception e) { Log.PatchFailed("MobSpawner.ServerSpawnNewMob", e); }
             }
         }
 
@@ -98,13 +109,13 @@ namespace MuckIlkMod.Systems
         [HarmonyPatch(typeof(GameManager), "MobDamageMultiplier")]
         private static class DamagePatch
         {
-            private static void Postfix(ref float __result) { __result *= Damage; }
+            private static void Postfix(ref float __result) { if (Damage > 0f) __result *= Damage; }
         }
 
         [HarmonyPatch(typeof(LootExtra), "DropMobLoot")]
         private static class LootPatch
         {
-            private static void Prefix(ref float buffMultiplier) { buffMultiplier *= Loot; }
+            private static void Prefix(ref float buffMultiplier) { buffMultiplier *= Mathf.Clamp(Loot, 1f, 10f); }
         }
     }
 }

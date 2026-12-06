@@ -327,16 +327,31 @@ namespace MuckIlkMod.Systems
         {
             private static bool Prefix(ChatBox __instance, string message)
             {
-                if (string.IsNullOrEmpty(message)) return true;
+                if (string.IsNullOrEmpty(message) || __instance == null) return true;
                 string[] words = message.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 if (words.Length == 0 || !string.Equals(words[0], "/" + Command, StringComparison.OrdinalIgnoreCase)) return true;
-                clearMessage(__instance);
+                if (clearMessage != null) Log.Guard("Clear chat", () => clearMessage(__instance));
                 Log.Guard("Debug command", () => Run(words));
                 return false;
             }
         }
 
-        private static readonly Action<ChatBox> clearMessage = AccessTools.MethodDelegate<Action<ChatBox>>(AccessTools.Method(typeof(ChatBox), "ClearMessage"));
+        private static readonly Action<ChatBox> clearMessage = CreateClearMessage();
+
+        // A static field initializer that throws would break the whole class, so a missing method only disables this.
+        private static Action<ChatBox> CreateClearMessage()
+        {
+            try
+            {
+                var method = AccessTools.Method(typeof(ChatBox), "ClearMessage");
+                return method != null ? AccessTools.MethodDelegate<Action<ChatBox>>(method) : null;
+            }
+            catch (Exception e)
+            {
+                Log.Warn("ChatBox.ClearMessage not available: " + e.Message);
+                return null;
+            }
+        }
 
         // A day reached with the panel must not end up in the player's "longest survived" statistic.
         [HarmonyPatch(typeof(AchievementManager), "NewDay")]

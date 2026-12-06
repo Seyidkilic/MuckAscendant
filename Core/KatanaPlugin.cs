@@ -14,7 +14,7 @@ namespace MuckIlkMod.Core
     public class KatanaPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.kyzanaa.muckkatana";
-        public const string Version = "3.0.0";
+        public const string Version = "3.5.0";
 
         private void Awake()
         {
@@ -34,6 +34,7 @@ namespace MuckIlkMod.Core
             StructureBoost.Init();
             ArmorSlotFix.Init();
             ModalLock.Init();
+            ChestChoices.Init();
             Banners.Init();
             EliteMob.Init();
             ArchetypeShrines.Init();
@@ -67,7 +68,9 @@ namespace MuckIlkMod.Core
             host.AddComponent<DebugTools>();
             host.AddComponent<AstralShower>();
             host.AddComponent<PerkChoiceUI>();
+            host.AddComponent<ChestChoices>();
             host.AddComponent<EncounterDirector>();
+            host.AddComponent<ModNetDriver>();
         }
     }
 }

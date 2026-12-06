@@ -73,6 +73,7 @@ namespace MuckIlkMod.Systems
                 return false;
             }
             Transform camera = PlayerMovement.Instance.playerCam;
+            if (camera == null) return false;
             float seconds;
             if (cooldown == Cooldowns.Cleaver)
             {
@@ -126,8 +127,19 @@ namespace MuckIlkMod.Systems
 
         private void FixedUpdate()
         {
-            if (dashUntil <= 0f || !Session.LocalPlayerAlive) return;
+            if (dashUntil <= 0f) return;
+            // Dying (or leaving) mid-dash must not leave a dash pending that fires after the respawn.
+            if (!Session.LocalPlayerAlive)
+            {
+                dashUntil = 0f;
+                return;
+            }
             Rigidbody body = PlayerMovement.Instance.GetRb();
+            if (body == null)
+            {
+                dashUntil = 0f;
+                return;
+            }
             if (Time.time >= dashUntil)
             {
                 dashUntil = 0f;
@@ -150,17 +162,45 @@ namespace MuckIlkMod.Systems
 
         private static bool ConsumeHeart()
         {
-            if (PerkChoiceUI.Instance == null) return false;
-            InventoryItem heart = Hotbar.Instance.currentItem;
-            // The heart is only used up once a charm was picked.
+            if (PerkChoiceUI.Instance == null || AstralContent.VoidHeart == null) return false;
+            // The heart is only used up once a charm was picked. It is looked up again at that moment: the stack in
+            // hand can have been replaced (picked up another heart, moved in the inventory) while the window was open.
             bool shown = PerkChoiceUI.Instance.Show("Choose a legendary charm", CharmRegistry.Choices(), charm =>
             {
-                if (!Session.LocalPlayerAlive || Hotbar.Instance.currentItem != heart || heart == null || heart.amount < 1) return;
-                Hotbar.Instance.UseItem(1);
+                if (!Session.LocalPlayerAlive) return;
+                if (!TakeOne(AstralContent.VoidHeart))
+                {
+                    Log.Warn("No Void Heart left in the inventory, the charm choice was cancelled.");
+                    return;
+                }
                 ModNet.Request(NetOp.RequestCharm, p => p.Write(charm.id));
             });
             if (shown) Sfx.PlayFlat(Sfx.Reward, 0.7f, 0.7f);
             return shown;
+        }
+
+        /// <summary>Removes one item of a kind: from the hand if possible, otherwise from any inventory slot.</summary>
+        public static bool TakeOne(InventoryItem kind)
+        {
+            if (kind == null) return false;
+            Hotbar hotbar = Hotbar.Instance;
+            if (hotbar != null && hotbar.currentItem != null && hotbar.currentItem.id == kind.id && hotbar.currentItem.amount > 0)
+            {
+                hotbar.UseItem(1);
+                return true;
+            }
+            InventoryUI inventory = InventoryUI.Instance;
+            if (inventory == null || inventory.cells == null) return false;
+            foreach (InventoryCell cell in inventory.cells)
+            {
+                if (cell == null || cell.currentItem == null || cell.currentItem.id != kind.id || cell.currentItem.amount < 1) continue;
+                cell.currentItem.amount--;
+                if (cell.currentItem.amount <= 0) cell.RemoveItem();
+                cell.UpdateCell();
+                if (hotbar != null) hotbar.UpdateHotbar();
+                return true;
+            }
+            return false;
         }
 
         private static bool UseSigil()
@@ -171,20 +211,23 @@ namespace MuckIlkMod.Systems
                 return false;
             }
             // The host gives the sigil back if the boss cannot appear here.
-            Hotbar.Instance.UseItem(1);
+            if (!TakeOne(AstralContent.VoidSigil)) return false;
             ModNet.Request(NetOp.RequestSummon, p => p.Write(PlayerMovement.Instance.transform.position));
             return true;
         }
 
         public static void Init()
         {
+            // The Void Heart is used up on the player's own machine; the host only hands out a real charm, at their feet.
             ModNet.OnHost(NetOp.RequestCharm, (sender, packet) =>
             {
-                int charmId = packet.ReadInt();
+                int charmId = NetRead.Int(packet, 0, 65535, "charm");
                 Powerup charm;
                 PlayerManager player;
-                if (!ItemManager.Instance.allPowerups.TryGetValue(charmId, out charm) || !CharmRegistry.IsCharm(charm)) return;
-                if (!GameManager.players.TryGetValue(sender, out player) || player == null) return;
+                if (ItemManager.Instance == null || ItemManager.Instance.allPowerups == null
+                    || !ItemManager.Instance.allPowerups.TryGetValue(charmId, out charm) || !CharmRegistry.IsCharm(charm))
+                    throw new NetFormatException("powerup " + charmId + " is not a charm");
+                if (GameManager.players == null || !GameManager.players.TryGetValue(sender, out player) || player == null) return;
                 PerkChoiceUI.DropPowerup(charmId, player.transform.position + Vector3.up);
             });
         }
@@ -196,15 +239,23 @@ namespace MuckIlkMod.Systems
         {
             private static bool Prefix()
             {
-                if (!Holds(AstralContent.Scepter) || !Session.LocalPlayerAlive) return true;
-                Transform camera = PlayerMovement.Instance.playerCam;
-                // Aim from the weapon at whatever is under the crosshair.
-                RaycastHit hit;
-                Vector3 target = Physics.Raycast(camera.position, camera.forward, out hit, 90f, GameRefs.SolidMask | GameRefs.EnemyMask, QueryTriggerInteraction.Ignore)
-                    && hit.distance > 4f ? hit.point : camera.position + camera.forward * 60f;
-                Vector3 muzzle = Muzzle(camera);
-                PlayerFx.Play(PlayerFxKind.VoidBolt, muzzle, (target - muzzle).normalized);
-                return false;
+                try
+                {
+                    if (!Holds(AstralContent.Scepter) || !Session.LocalPlayerAlive || PlayerMovement.Instance.playerCam == null) return true;
+                    Transform camera = PlayerMovement.Instance.playerCam;
+                    // Aim from the weapon at whatever is under the crosshair.
+                    RaycastHit hit;
+                    Vector3 target = Physics.Raycast(camera.position, camera.forward, out hit, 90f, GameRefs.SolidMask | GameRefs.EnemyMask, QueryTriggerInteraction.Ignore)
+                        && hit.distance > 4f ? hit.point : camera.position + camera.forward * 60f;
+                    Vector3 muzzle = Muzzle(camera);
+                    PlayerFx.Play(PlayerFxKind.VoidBolt, muzzle, (target - muzzle).normalized);
+                    return false;
+                }
+                catch (System.Exception e)
+                {
+                    Log.PatchFailed("HitBox.UseHitbox (Scepter)", e);
+                    return true;
+                }
             }
         }
     }
@@ -215,11 +266,15 @@ namespace MuckIlkMod.Systems
     {
         private static void Prefix(ref int damage, int hitWeaponType)
         {
-            if (damage > 0 || hitWeaponType != (int)PlayerStatus.WeaponHitType.Melee || PowerupInventory.Instance == null) return;
-            InventoryItem tool = AstralContent.OmniTool;
-            if (tool == null || Hotbar.Instance == null || Hotbar.Instance.currentItem == null || Hotbar.Instance.currentItem.id != tool.id) return;
-            damage = Mathf.RoundToInt(tool.resourceDamage * Random.Range(0.8f, 1.2f) * PowerupInventory.Instance.GetResourceMultiplier(null));
-            CameraShaker.Instance.DamageShake(0.1f);
+            try
+            {
+                if (damage > 0 || hitWeaponType != (int)PlayerStatus.WeaponHitType.Melee || PowerupInventory.Instance == null) return;
+                InventoryItem tool = AstralContent.OmniTool;
+                if (tool == null || Hotbar.Instance == null || Hotbar.Instance.currentItem == null || Hotbar.Instance.currentItem.id != tool.id) return;
+                damage = Mathf.RoundToInt(tool.resourceDamage * Random.Range(0.8f, 1.2f) * PowerupInventory.Instance.GetResourceMultiplier(null));
+                if (CameraShaker.Instance != null) CameraShaker.Instance.DamageShake(0.1f);
+            }
+            catch (System.Exception e) { Log.PatchFailed("HitableResource.Hit (Omni-Tool)", e); }
         }
     }
 }

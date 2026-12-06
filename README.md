@@ -1,4 +1,4 @@
-# Muck Ascendant
+# Muck Ascendant (v3.5.0)
 
 An end-game and boss overhaul mod for [Muck](https://store.steampowered.com/app/1625450/Muck/), built on BepInEx 5.
 It adds a new alloy and armor tier, legendary tools, mini-boss shrines and a two-phase raid boss.
@@ -38,7 +38,9 @@ uses the older Turkish names for the legendary tools and gems.
 4. Start the game. Settings are created in `Muck/BepInEx/config/MuckIlkMod.cfg`.
 
 **Multiplayer:** every player needs the same DLL. Settings marked `[All]` must also match.
-Multiplayer has not yet been tested between two real computers.
+Since 3.5.0 the chest powerup choice, mini-boss shrines, boss phases, abilities and drops are synchronized for every
+player, not only the host. This was tested with a simulated second player, not yet between two real computers.
+See [PATCH_NOTES_3.5.0.md](PATCH_NOTES_3.5.0.md).
 
 ## Building from source
 
@@ -65,5 +67,6 @@ The result is `bin/Release/netstandard2.0/MuckIlkMod.dll`.
   sunakları ve Void Sovereign raid boss'u. Aletler oyunda İngilizce adlarıyla görünür (yukarıdaki tabloya bakın).
 - **Kurulum:** BepInEx 5.4.23.2'yi (x64) Muck klasörüne çıkarın, oyunu bir kez açıp kapatın, ardından
   `MuckIlkMod.dll` dosyasını `BepInEx/plugins/` klasörüne kopyalayın.
-- **Çok oyunculu:** Lobideki herkeste aynı DLL bulunmalıdır.
+- **Çok oyunculu:** Lobideki herkeste aynı DLL bulunmalıdır. 3.5.0 ile sandık seçimi, sunaklar, boss aşamaları ve
+  yetenekler yalnızca host için değil, tüm oyuncular için senkronize çalışır.
 - **Derleme:** `dotnet build -c Release`. Oyun başka bir klasördeyse `-p:MuckDir="..."` ekleyin.

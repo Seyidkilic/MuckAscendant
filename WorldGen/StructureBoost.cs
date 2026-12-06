@@ -180,8 +180,16 @@ namespace MuckIlkMod.WorldGen
             private static bool Prefix(ResourceGenerator __instance)
             {
                 float passes;
-                if (!forestPasses.TryGetValue(__instance.GetInstanceID(), out passes)) return true;
-                GenerateForest(__instance, passes);
+                if (__instance == null || !forestPasses.TryGetValue(__instance.GetInstanceID(), out passes)) return true;
+                // Failures inside the passes are handled there; a failure before the first object exists falls back
+                // to the game's own generator, so the world is never left empty.
+                if (__instance.mapGenerator == null || __instance.drawChunks == null) return true;
+                try { GenerateForest(__instance, passes); }
+                catch (Exception e)
+                {
+                    Log.PatchFailed("ResourceGenerator.GenerateForest", e);
+                    return __instance.resources == null;
+                }
                 return false;
             }
         }

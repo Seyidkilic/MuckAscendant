@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using MuckIlkMod.Core;
-using MuckIlkMod.Items;
 using UnityEngine;
 
 namespace MuckIlkMod.UI
 {
-    /// <summary>"Pick one of three" powerup window, used by loot chests (host) and by the Void Heart.</summary>
+    /// <summary>"Pick one of three" powerup window, used by loot chests (see <see cref="ChestChoices"/>) and by the Void Heart.</summary>
     public sealed class PerkChoiceUI : MonoBehaviour
     {
         public static PerkChoiceUI Instance { get; private set; }
@@ -18,6 +16,7 @@ namespace MuckIlkMod.UI
         private readonly GUIContent[] buttons = { new GUIContent("Seç (1)"), new GUIContent("Seç (2)"), new GUIContent("Seç (3)") };
         private string title;
         private Action<Powerup> onChosen;
+        private Action onCancelled;
         private bool open;
         private float openedAt;
 
@@ -33,28 +32,53 @@ namespace MuckIlkMod.UI
 
         public bool IsOpen { get { return open; } }
 
-        public bool Show(string heading, List<Powerup> options, Action<Powerup> chosen)
+        /// <summary>
+        /// Opens the window. <paramref name="cancelled"/> runs if it closes without a choice (player object gone,
+        /// <see cref="Cancel"/>). Returns false if another window is already open.
+        /// </summary>
+        public bool Show(string heading, List<Powerup> options, Action<Powerup> chosen, Action cancelled = null)
         {
             if (open || options == null || options.Count == 0) return false;
             choices.Clear();
             for (int i = 0; i < options.Count && i < buttons.Length; i++) choices.Add(options[i]);
             title = heading;
             onChosen = chosen;
+            onCancelled = cancelled;
             open = enabled = true;
             openedAt = Time.unscaledTime;
             ModalLock.Acquire(this, true);
             return true;
         }
 
+        /// <summary>The cards currently shown (empty while closed).</summary>
+        public IList<Powerup> Choices { get { return choices.AsReadOnly(); } }
+
         private void Abort()
         {
             open = enabled = false;
             choices.Clear();
             onChosen = null;
+            onCancelled = null;
+        }
+
+        /// <summary>Closes the window without a choice.</summary>
+        public void Cancel()
+        {
+            if (!open) return;
+            Action callback = onCancelled;
+            Abort();
+            ModalLock.Release(this);
+            if (callback != null) Log.Guard("Powerup choice cancelled", callback);
         }
 
         private void Update()
         {
+            // A window that lost its reason to exist (match left, player object gone) must not keep the game frozen.
+            if (open && !Session.InGame)
+            {
+                Cancel();
+                return;
+            }
             ModalLock.FreeCursor();
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) Choose(0);
             else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) Choose(1);
@@ -69,12 +93,21 @@ namespace MuckIlkMod.UI
             Action<Powerup> callback = onChosen;
             Abort();
             ModalLock.Release(this);
-            if (callback != null) Log.Guard("Powerup choice", () => callback(powerup));
+            if (powerup == null) return;
+            if (callback != null && !Log.Guard("Powerup choice", () => callback(powerup)))
+                Log.Warn("The chosen powerup '" + powerup.name + "' could not be handed out.");
         }
 
         private void OnGUI()
         {
             if (!open) return;
+            // An exception here would repeat every frame and leave a frozen game without clickable buttons.
+            try { Draw(); }
+            catch (Exception e) { Log.PatchFailed("PerkChoiceUI.OnGUI", e); }
+        }
+
+        private void Draw()
+        {
             EnsureStyles();
             float w = Screen.width, h = Screen.height;
 
@@ -90,6 +123,7 @@ namespace MuckIlkMod.UI
             for (int i = 0; i < n; i++)
             {
                 Powerup powerup = choices[i];
+                if (powerup == null) continue;
                 float x = x0 + i * (cardW + gap);
                 Color tier = powerup.GetOutlineColor();
                 Fill(new Rect(x - 3f, y0 - 3f, cardW + 6f, cardH + 6f), tier);
@@ -136,42 +170,15 @@ namespace MuckIlkMod.UI
             GUI.DrawTextureWithTexCoords(rect, texture, new Rect(source.x / texture.width, source.y / texture.height, source.width / texture.width, source.height / texture.height));
         }
 
-        /// <summary>Drops a powerup for everyone, the same way the game's chests do.</summary>
-        public static void DropPowerup(int powerupId, Vector3 position)
+        /// <summary>Host: drops a powerup for everyone, the same way the game's chests do. Returns false for an unknown id.</summary>
+        public static bool DropPowerup(int powerupId, Vector3 position)
         {
+            if (ItemManager.Instance == null || !LocalClient.serverOwner || ItemManager.Instance.allPowerups == null
+                || !ItemManager.Instance.allPowerups.ContainsKey(powerupId) || !NetRead.Finite(position)) return false;
             int objectId = ItemManager.Instance.GetNextId();
             ItemManager.Instance.DropPowerupAtPosition(powerupId, position, objectId);
             ServerSend.DropPowerupAtPosition(powerupId, objectId, position);
-        }
-
-        // Chests opened by other players keep the game's random reward: the choice window needs the host's machine.
-        [HarmonyPatch(typeof(LootContainerInteract), "ServerExecute")]
-        private static class LootContainerPatch
-        {
-            private static bool Prefix(LootContainerInteract __instance, int fromClient)
-            {
-                if (!ModConfig.PerkChoiceOnChests.Value || !LocalClient.serverOwner || Instance == null || __instance.testPowerup) return true;
-                if (LocalClient.instance == null || fromClient != LocalClient.instance.myId || ItemManager.Instance == null) return true;
-
-                List<Powerup> options = RandomOptions(3);
-                Vector3 position = __instance.transform.position;
-                return !Instance.Show("Bir özellik seç", options, p => DropPowerup(p.id, position));
-            }
-
-            private static List<Powerup> RandomOptions(int count)
-            {
-                var pool = new List<Powerup>();
-                foreach (Powerup powerup in ItemManager.Instance.allPowerups.Values)
-                    if (powerup != null && !CharmRegistry.IsCharm(powerup)) pool.Add(powerup);
-                var result = new List<Powerup>();
-                while (result.Count < count && pool.Count > 0)
-                {
-                    int pick = UnityEngine.Random.Range(0, pool.Count);
-                    result.Add(pool[pick]);
-                    pool.RemoveAt(pick);
-                }
-                return result;
-            }
+            return true;
         }
     }
 }

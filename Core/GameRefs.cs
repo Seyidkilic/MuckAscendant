@@ -14,6 +14,9 @@ namespace MuckIlkMod.Core
         public static readonly int EnemyMask = 1 << 13;
         public static readonly int SolidMask = (1 << 9) | (1 << 10);
 
+        /// <summary>Read position of a game packet, so a guard can peek at a value and leave the packet as it was.</summary>
+        public static readonly AccessTools.FieldRef<Packet, int> PacketReadPos = Field<Packet, int>("readPos");
+
         private const float FallbackWaterLevel = 9.3f;
         private const float TerrainCeiling = 400f;
         private static readonly Collider[] overlapBuffer = new Collider[256];
@@ -98,7 +101,7 @@ namespace MuckIlkMod.Core
         public static PlayerManager RandomLivingPlayer()
         {
             int alive = LivingPlayers();
-            if (alive == 0) return null;
+            if (alive == 0 || GameManager.players == null) return null;
             int pick = UnityEngine.Random.Range(0, alive);
             foreach (PlayerManager player in GameManager.players.Values)
             {
@@ -112,6 +115,8 @@ namespace MuckIlkMod.Core
         {
             PlayerManager best = null;
             float bestSqr = float.MaxValue;
+            distance = float.MaxValue;
+            if (GameManager.players == null) return null;
             foreach (PlayerManager player in GameManager.players.Values)
             {
                 if (player == null || player.dead) continue;

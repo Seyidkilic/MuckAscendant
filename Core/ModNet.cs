@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using UnityEngine;
 
 namespace MuckIlkMod.Core
 {
@@ -14,98 +15,326 @@ namespace MuckIlkMod.Core
         BossState = 5,
         RequestCharm = 6,
         RequestSummon = 7,
-        Status = 8,
+        Status = 8,             // reserved, never sent
         PlayerFx = 9,
-        MobBlink = 10
+        MobBlink = 10,
+        Hello = 11,             // player -> host, once per match: protocol version and mod version
+        ChestOffer = 12,        // host -> the player who opened a loot chest: the three cards
+        ChestPick = 13          // that player -> host: the card that was chosen
     }
 
     /// <summary>
-    /// One extra packet type on top of the game's own transport (works for Steam lobbies and LAN alike).
-    /// Every player in the lobby needs the mod; that was already the case because of the custom item ids.
+    /// One extra packet type in each direction on top of the game's own transport (Steam lobbies and LAN alike).
+    /// The host decides; it can talk to everyone, to one player, and players can ask the host. Every message is checked
+    /// when it arrives (sender, rate and every value), and a bad one is dropped without touching the game's packet loop.
     /// </summary>
     public static class ModNet
     {
-        // Far above the game's own packet ids (which end below 100).
-        private const int ToClientPacket = 9001;
-        private const int ToServerPacket = 9002;
+        /// <summary>
+        /// 1 = 3.0.0 and the first 3.5.0 builds (no handshake). 2 = handshake, chest choice for every player, world resync.
+        /// </summary>
+        public const int Protocol = 2;
+        public const int ChestChoiceProtocol = 2;
+
+        // The game's own packet ids end below 100 (ServerPackets 1-59, ClientPackets 1-34), so these never collide.
+        public const int ToClientPacket = 9001;
+        public const int ToServerPacket = 9002;
 
         public delegate void Handler(int sender, Packet packet);
 
+        private delegate void SendToClient(int toClient, Packet packet);
         private delegate void SendToOthers(int exceptClient, Packet packet);
         private delegate void SendToServer(Packet packet);
 
+        private sealed class Peer
+        {
+            public Player Player;       // the slot's player when it said hello; a new player in the slot must say it again
+            public int Protocol;
+            public string Version;
+        }
+
+        private sealed class Bucket
+        {
+            public float Tokens, Stamp;
+        }
+
         private static readonly Dictionary<NetOp, Handler> clientHandlers = new Dictionary<NetOp, Handler>();
         private static readonly Dictionary<NetOp, Handler> hostHandlers = new Dictionary<NetOp, Handler>();
+        private static readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
+        private static readonly Dictionary<int, Bucket> buckets = new Dictionary<int, Bucket>();
+        private static readonly List<int> recipients = new List<int>(16);
+        private static SendToClient sendToClient;
         private static SendToOthers sendToOthers;
         private static SendToServer sendToServer;
+        private static bool helloSent;
+
+        /// <summary>Host: raised when a player's game has announced itself (arguments: player id, protocol).</summary>
+        public static event Action<int, int> PeerReady;
+
+        /// <summary>Messages dropped because they were malformed, out of range, too frequent or from a stranger.</summary>
+        public static int Rejected { get; private set; }
+
+        /// <summary>Messages whose handler threw. Should stay 0.</summary>
+        public static int Failed { get; private set; }
 
         public static void Init()
         {
-            sendToOthers = AccessTools.MethodDelegate<SendToOthers>(
-                AccessTools.Method(typeof(ServerSend), "SendTCPDataToAll", new[] { typeof(int), typeof(Packet) }));
-            sendToServer = AccessTools.MethodDelegate<SendToServer>(
-                AccessTools.Method(typeof(ClientSend), "SendTCPData", new[] { typeof(Packet) }));
+            sendToClient = Bind<SendToClient>(typeof(ServerSend), "SendTCPData", typeof(int), typeof(Packet));
+            sendToOthers = Bind<SendToOthers>(typeof(ServerSend), "SendTCPDataToAll", typeof(int), typeof(Packet));
+            sendToServer = Bind<SendToServer>(typeof(ClientSend), "SendTCPData", typeof(Packet));
+            if (sendToClient == null || sendToServer == null) Log.Error("Networking: a game send method is missing, multiplayer features of this mod are limited.");
+
+            OnHost(NetOp.Hello, ReceiveHello);
+            Session.Starting += () => helloSent = false;
+            Session.Ended += () =>
+            {
+                helloSent = false;
+                peers.Clear();
+                buckets.Clear();
+            };
         }
 
-        /// <summary>Handler for messages the host sends to everyone (runs on the host as well).</summary>
+        private static T Bind<T>(Type type, string name, params Type[] arguments) where T : System.Delegate
+        {
+            try
+            {
+                var method = AccessTools.Method(type, name, arguments);
+                return method != null ? AccessTools.MethodDelegate<T>(method) : null;
+            }
+            catch (Exception e)
+            {
+                Log.Error("Networking: " + type.Name + "." + name + " not usable: " + e.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Handler for messages from the host (runs on the host as well). Sender is -1 for a remote host.</summary>
         public static void OnClient(NetOp op, Handler handler) { clientHandlers[op] = handler; }
 
-        /// <summary>Handler for requests that players send to the host.</summary>
+        /// <summary>Handler for requests that players send to the host. Sender is the player's id.</summary>
         public static void OnHost(NetOp op, Handler handler) { hostHandlers[op] = handler; }
+
+        private static int MyId { get { return LocalClient.instance != null ? LocalClient.instance.myId : -1; } }
+
+        /// <summary>Host: the player object in a slot, or null if nobody is connected there (left, kicked, never joined).</summary>
+        public static Player PlayerOf(int clientId)
+        {
+            Client client;
+            return Server.clients != null && Server.clients.TryGetValue(clientId, out client) && client != null ? client.player : null;
+        }
+
+        /// <summary>
+        /// Host: the protocol of a player's copy of this mod, 0 if it has not announced itself (an older version, or still
+        /// loading). The host itself always has the current protocol.
+        /// </summary>
+        public static int PeerProtocol(int clientId)
+        {
+            if (clientId == MyId && LocalClient.serverOwner) return Protocol;
+            Peer peer;
+            Player player = PlayerOf(clientId);
+            return player != null && peers.TryGetValue(clientId, out peer) && peer.Player == player ? peer.Protocol : 0;
+        }
+
+        // ---------------------------------------------------------------- sending
 
         /// <summary>Host only: runs the message on every machine including this one.</summary>
         public static void Broadcast(NetOp op, Action<Packet> write)
         {
-            if (!LocalClient.serverOwner || LocalClient.instance == null) return;
-            int me = LocalClient.instance.myId;
+            if (!LocalClient.serverOwner || LocalClient.instance == null || write == null) return;
+            int me = MyId;
             byte[] content;
             using (var packet = new Packet(ToClientPacket))
             {
                 packet.Write((int)op);
                 write(packet);
                 content = packet.CloneBytes();
-                try { if (sendToOthers != null) sendToOthers(me, packet); }
-                catch (Exception e) { Log.Error("Sending " + op + " failed: " + e.Message); }
+                if (sendToClient != null)
+                {
+                    // One send per player: a player who left in the middle of the match only loses their own copy.
+                    recipients.Clear();
+                    if (Server.clients != null)
+                        foreach (KeyValuePair<int, Client> entry in Server.clients)
+                            if (entry.Key != me && entry.Value != null && entry.Value.player != null) recipients.Add(entry.Key);
+                    foreach (int client in recipients) Send(client, op, packet);
+                }
+                else if (sendToOthers != null)
+                {
+                    try { sendToOthers(me, packet); }
+                    catch (Exception e) { Log.Limited("Send " + op, "Sending " + op + " failed: " + e.Message, true); }
+                }
             }
-            using (var local = new Packet(content))
+            DispatchLocal(clientHandlers, me, content);
+        }
+
+        /// <summary>Host only: sends the message to one player. Returns false if it could not be sent.</summary>
+        public static bool SendTo(int clientId, NetOp op, Action<Packet> write)
+        {
+            if (!LocalClient.serverOwner || LocalClient.instance == null || write == null) return false;
+            using (var packet = new Packet(ToClientPacket))
             {
-                local.ReadInt();
-                Dispatch(clientHandlers, me, local);
+                packet.Write((int)op);
+                write(packet);
+                if (clientId == MyId)
+                {
+                    DispatchLocal(clientHandlers, clientId, packet.CloneBytes());
+                    return true;
+                }
+                if (PlayerOf(clientId) == null || sendToClient == null) return false;
+                return Send(clientId, op, packet);
+            }
+        }
+
+        private static bool Send(int clientId, NetOp op, Packet packet)
+        {
+            // The game copies the packet before adding the length, so the same packet can go to several players.
+            try
+            {
+                sendToClient(clientId, packet);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.Limited("Send " + op, "Sending " + op + " to player " + clientId + " failed: " + e.Message, true);
+                return false;
             }
         }
 
         /// <summary>Asks the host to do something. On the host itself the request is handled directly.</summary>
         public static void Request(NetOp op, Action<Packet> write)
         {
-            if (LocalClient.instance == null) return;
+            if (LocalClient.instance == null || write == null) return;
             using (var packet = new Packet(ToServerPacket))
             {
                 packet.Write((int)op);
                 write(packet);
-                if (!LocalClient.serverOwner)
+                if (LocalClient.serverOwner)
                 {
-                    if (sendToServer != null) sendToServer(packet);
+                    DispatchLocal(hostHandlers, MyId, packet.CloneBytes());
                     return;
                 }
-                using (var local = new Packet(packet.CloneBytes()))
-                {
-                    local.ReadInt();
-                    Dispatch(hostHandlers, LocalClient.instance.myId, local);
-                }
+                if (sendToServer == null) return;
+                try { sendToServer(packet); }
+                catch (Exception e) { Log.Limited("Request " + op, "Request " + op + " could not be sent: " + e.Message, true); }
+            }
+        }
+
+        // ---------------------------------------------------------------- handshake
+
+        /// <summary>Called every frame: each game announces itself to the host once per match, as soon as it is playing.</summary>
+        public static void Tick()
+        {
+            if (helloSent || !Session.InGame || LocalClient.instance == null) return;
+            helloSent = true;
+            Request(NetOp.Hello, p =>
+            {
+                p.Write(Protocol);
+                p.Write(KatanaPlugin.Version);
+            });
+        }
+
+        private static void ReceiveHello(int sender, Packet packet)
+        {
+            int protocol = NetRead.Int(packet, 1, 1000, "protocol");
+            string version = NetRead.Text(packet, 32, "version");
+            Player player = PlayerOf(sender);
+            peers[sender] = new Peer { Player = player, Protocol = protocol, Version = version };
+            if (sender != MyId)
+            {
+                string name = player != null ? player.username : "Player " + sender;
+                Log.Info(name + " joined with Muck Ascendant " + version + " (protocol " + protocol + ").");
+                if (version != KatanaPlugin.Version)
+                    Log.Warn(name + " uses Muck Ascendant " + version + ", the host " + KatanaPlugin.Version + ". Everyone should use the same version.");
+            }
+            if (PeerReady == null) return;
+            foreach (Delegate step in PeerReady.GetInvocationList())
+            {
+                var handler = (Action<int, int>)step;
+                Log.Guard("Peer ready -> " + handler.Method.DeclaringType?.Name, () => handler(sender, protocol));
+            }
+        }
+
+        // ---------------------------------------------------------------- receiving
+
+        private static void DispatchLocal(Dictionary<NetOp, Handler> handlers, int sender, byte[] content)
+        {
+            using (var local = new Packet(content))
+            {
+                local.ReadInt();        // packet id
+                Dispatch(handlers, sender, local);
             }
         }
 
         // A malformed or unexpected message must never break the game's own packet loop.
         private static void Dispatch(Dictionary<NetOp, Handler> handlers, int sender, Packet packet)
         {
+            NetOp op = 0;
             try
             {
-                var op = (NetOp)packet.ReadInt();
+                if (!NetRead.Has(packet, 4)) throw new NetFormatException("empty message");
+                op = (NetOp)packet.ReadInt();
                 Handler handler;
-                if (handlers.TryGetValue(op, out handler)) handler(sender, packet);
-                else Log.Warn("Unknown mod message " + (int)op + " (different mod version in the lobby?)");
+                if (!handlers.TryGetValue(op, out handler))
+                {
+                    Rejected++;
+                    Log.Limited("Unknown " + (int)op, "Unknown mod message " + (int)op + " (different mod version in the lobby?)", false);
+                    return;
+                }
+                if (handlers == hostHandlers && !Accept(sender, op)) return;
+                handler(sender, packet);
             }
-            catch (Exception e) { Log.Error("Mod message failed: " + e); }
+            catch (NetFormatException e)
+            {
+                Rejected++;
+                Log.Limited("Rejected " + op, "Mod message " + op + " from " + Describe(sender) + " rejected: " + e.Message, false);
+            }
+            catch (Exception e)
+            {
+                Failed++;
+                Log.Limited("Failed " + op, "Mod message " + op + " from " + Describe(sender) + " failed: " + e, true);
+            }
+        }
+
+        private static string Describe(int sender) { return sender < 0 ? "the host" : "player " + sender; }
+
+        // Requests only count from connected players, and each kind only at a sensible rate.
+        private static bool Accept(int sender, NetOp op)
+        {
+            if (sender == MyId) return true;
+            if (PlayerOf(sender) == null)
+            {
+                Rejected++;
+                Log.Limited("Stranger " + op, "Mod message " + op + " from player " + sender + " ignored: not connected.", false);
+                return false;
+            }
+            float rate, burst;
+            Limit(op, out rate, out burst);
+            float now = Time.unscaledTime;
+            int key = sender * 64 + (int)op;
+            Bucket bucket;
+            if (!buckets.TryGetValue(key, out bucket)) buckets[key] = bucket = new Bucket { Tokens = burst, Stamp = now };
+            bucket.Tokens = Mathf.Min(burst, bucket.Tokens + Mathf.Max(0f, now - bucket.Stamp) * rate);
+            bucket.Stamp = now;
+            if (bucket.Tokens >= 1f)
+            {
+                bucket.Tokens -= 1f;
+                return true;
+            }
+            Rejected++;
+            Log.Limited("Flood " + op, "Player " + sender + " sends " + op + " too often; extra messages are dropped.", false);
+            return false;
+        }
+
+        // Messages per second and burst size per player. Effects are frequent (every Scepter shot, every chain jump);
+        // the rest is a few per minute at most.
+        private static void Limit(NetOp op, out float rate, out float burst)
+        {
+            switch (op)
+            {
+                case NetOp.PlayerFx: rate = 60f; burst = 120f; return;
+                case NetOp.ChestPick: rate = 4f; burst = 12f; return;
+                case NetOp.RequestCharm: rate = 2f; burst = 4f; return;
+                default: rate = 1f; burst = 4f; return;
+            }
         }
 
         [HarmonyPatch(typeof(LocalClient), "InitializeClientData")]
@@ -127,5 +356,11 @@ namespace MuckIlkMod.Core
                     Server.PacketHandlers[ToServerPacket] = (from, packet) => Dispatch(hostHandlers, from, packet);
             }
         }
+    }
+
+    /// <summary>Drives the per-frame part of <see cref="ModNet"/> (the handshake).</summary>
+    public sealed class ModNetDriver : MonoBehaviour
+    {
+        private void Update() { ModNet.Tick(); }
     }
 }

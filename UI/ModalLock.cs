@@ -81,5 +81,13 @@ namespace MuckIlkMod.UI
         {
             private static bool Prefix() { return !IsOpen; }
         }
+
+        // The number keys pick a card in the choice window. The hotbar listens to the same keys (and the mouse wheel),
+        // so without this the selected slot changed under the window and the Void Heart was no longer "in hand".
+        [HarmonyPatch(typeof(Hotbar), "Update")]
+        private static class HotbarUpdatePatch
+        {
+            private static bool Prefix() { return !IsOpen; }
+        }
     }
 }

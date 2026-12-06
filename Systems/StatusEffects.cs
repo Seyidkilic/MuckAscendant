@@ -46,7 +46,11 @@ namespace MuckIlkMod.Systems
         [HarmonyPatch(typeof(PowerupInventory), "GetSpeedMultiplier")]
         private static class SpeedPatch
         {
-            private static void Postfix(ref float __result) { __result *= SpeedFactor; }
+            private static void Postfix(ref float __result)
+            {
+                float factor = SpeedFactor;
+                if (factor > 0f && !float.IsNaN(factor)) __result *= factor;
+            }
         }
     }
 }

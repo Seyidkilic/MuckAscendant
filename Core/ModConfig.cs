@@ -65,7 +65,7 @@ namespace MuckIlkMod.Core
             UnlockRecipesImmediately = Bind(general, "UnlockRecipesImmediately", true,
                 "Show this mod's recipes in the crafting stations from the start. If false they unlock when you first pick up an ingredient.");
             PerkChoiceOnChests = Bind(general, "PerkChoiceOnChests", true,
-                "[Host] When the host opens a loot chest, pick one of three powerups instead of receiving a random one.");
+                "[Host] Whoever opens a loot chest (host or connected player) picks one of three powerups instead of receiving a random one. Players with an older mod version get the random one.");
             VerboseLogging = Bind(general, "VerboseLogging", false,
                 "Write item tables, recipes and spawn positions to BepInEx/LogOutput.log.");
 

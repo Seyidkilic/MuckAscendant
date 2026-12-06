@@ -1,3 +1,91 @@
+# Muck Ascendant 3.5.0 - Bugfix & Multiplayer Sync
+
+3.5.0 adds no new content. It makes every feature work the same for the host and for connected players, and fixes the
+problems below; everything else in this document (3.0.0) still applies. A release-ready summary is in
+[PATCH_NOTES_3.5.0.md](PATCH_NOTES_3.5.0.md).
+
+## Multiplayer synchronization
+
+- **Chest choice for connected players:** before, only the host got the three-card window; everyone else silently got
+  a random powerup. Now the host rolls three distinct powerups with the chest's own tier weights and sends them only
+  to the player who opened it (`ChestOffer`). The player's pick comes back (`ChestPick`) and the host drops that
+  powerup at the chest, where the game's own item sync hands it out. 60 s to answer; closing the window, no answer
+  or leaving makes the host drop one of the three offered cards at random. Up to 4 choices per player can be
+  open; further chests give the random powerup. The player's side queues offers and shows them one after the other.
+- **Handshake:** each player sends `Hello` (protocol 2 and mod version) when the match starts. The host logs
+  `<name> joined with Muck Ascendant 3.5.0 (protocol 2)` and warns about a version mismatch. A player that has not
+  announced protocol 2 gets the game's random chest powerup instead of a window it could not answer. A new player in
+  a slot is not trusted with the previous player's hello.
+- **Resync:** on `Hello` the host resends the mini-boss shrines that are still unused and the Astral Crystal nodes that
+  are still standing (with their current durability). Both are idempotent, so nothing is built twice.
+- **Targeted sends:** `ModNet.SendTo` reaches one player; broadcasts are sent per player and skip empty slots, so one
+  player who just left no longer breaks a broadcast for everyone else.
+- **Host-authoritative raid immunity:** hits reported by any player during the Void Sovereign's intro or half-health
+  transition are ignored on the host (`ServerHandle.PlayerDamageMob` guard). Before, only the hitting player's game
+  checked this.
+- **Void Sigil from a connected player:** a summon point more than 60 m from where the host sees that player is
+  replaced by the player's real position.
+- **Pickups:** a late pickup of an item that is already gone (two players, one drop) is dropped instead of throwing
+  inside the game's packet loop (`ServerHandle.ItemPickedUp` guard).
+- **Disconnects:** the progression scaler no longer throws every second after a player leaves (empty slot); an open
+  chest choice of a player who left is paid out at once.
+
+### Network hardening
+
+- Packet ids 9001 (to players) and 9002 (to the host). The game's own ids end at 58.
+- Every mod message is read through `Core/NetRead.cs`: length, ranges, finite numbers within +-5000 m, known enum
+  values and string lengths are checked before anything is created. A bad message raises `NetFormatException`, is
+  dropped with a warning (at most 3 per kind, then one summary line) and never stops the game's packet loop.
+- Messages from an empty slot, and chest answers from anyone but the player the choice was offered to, are ignored.
+- Per-player, per-message rate limits (token bucket): ability effects 60/s, chest answers 4/s, charm requests 2/s,
+  everything else 1/s, each with a small burst.
+- Boss attack areas: at most 384 per player; one that throws is removed without stopping the others.
+- Charm requests are checked to be charms; effect relays carry the id of the player who caused them.
+
+### Tested for 3.5.0
+
+A temporary automatic tester (`QA_AutoTester`, removed again before the release build) started a real Steam lobby and
+match in the installed game and simulated a second player: a real `Server.clients` slot whose outgoing Steam packets
+were captured instead of sent, and whose answers were fed into the host's real packet handlers.
+Result: **90 checks passed, 0 failed, 0 exceptions, 0 mod errors.**
+
+| Area | Checked |
+|---|---|
+| Serialization | Round trips of every value type and of the chest offer; truncated, NaN, infinite, out-of-world, over-long and unknown values rejected |
+| Handlers | 20 malformed messages (both directions) rejected, valid ones accepted, no handler threw |
+| Host chest | Window with 3 distinct non-charm cards, nothing dropped before the choice, the chosen card dropped at the chest |
+| Connected player's chest | Unannounced player gets the random powerup; after `Hello` an offer is sent, the same bytes open the window with the same cards, the answer reaches the host, the chosen card drops at the chest |
+| Chest edge cases | Repeated, foreign and invalid answers; timeout; player leaving; queue of two offers; unknown powerup id |
+| Resync | The 4 unused shrines resent to the new player and not built twice |
+| Limits | 281 of 400 flooded effect messages dropped; message from an empty slot ignored; late pickup does not throw |
+| Raid boss | Hits during intro and transition ignored by the host, hits in phase 1 and 2 applied; Arriving, Intro, Combat, Transition, Enraged and Fallen reached the second player |
+| Final build | `Harmony: 37 patch classes applied, 0 failed.` in the installed game |
+
+**Still not tested:** two real computers over Steam (latency, packet loss, a real second game instance).
+
+## Bug fixes
+
+- **Mini-boss shrines:** a shrine can only summon once, even if two requests reach the host in the same moment;
+  holding the interact key no longer spams requests; the boss appears on the ground in front of the stone instead of
+  inside, on top of or under it; the stone itself is settled onto the terrain; each shrine copies the statue of its
+  own monster (sorted, so every player builds the same one); shrine messages that arrive while a player is still
+  loading are built once the world exists instead of being lost; a duplicate message no longer creates a second stone.
+- **Boss spawns:** every archetype spawn is snapped to the ground; a killed archetype can no longer drop its loot twice.
+- **Choice window:** pressing 1/2/3 to pick a card no longer also switches the hotbar slot. Before, this made the
+  Void Heart window close without giving a charm. The heart is now taken from the inventory even if it is no longer in
+  hand. Chest cards roll their tier with the chest's own white/blue/gold weights. A window left open when the match
+  ends no longer keeps the game frozen. A second chest opened while the window is open gives the normal random powerup.
+- **Loot:** one drop-table line can produce at most 3 stacks after all multipliers; the progression bonus on archetype
+  drops is capped at x2; the Void Sovereign drops one Void Heart per living player (was players + 1); ordinary-enemy
+  Voidium no longer stacks on top of the archetypes' own Voidium lines; drops with an unregistered item id are skipped.
+- **Armor slots:** the helmet/torso/pants/boots silhouettes are now hidden while a piece is equipped. The 3.0.0 fix
+  changed the wrong image, so the silhouette showed around the Astral icons.
+- **Cooldowns:** a timer can no longer wait longer than its own duration, invalid values are ignored, timers reset
+  when a match ends, and a Rift Dash interrupted by death is cancelled.
+- **Stability:** every Harmony patch body is wrapped in a null-checked try/catch that logs once and lets the game's
+  own method run. A game error during world loading (objects that are not on the ground hitting themselves before the
+  player exists) is filtered out.
+
 # Muck Ascendant 3.0.0 - End-Game & Boss Overhaul
 
 The plugin GUID (`com.kyzanaa.muckkatana`), plugin name, assembly name (`MuckIlkMod.dll`) and project folder are unchanged.
@@ -34,6 +122,7 @@ Tested in an isolated copy of the game (real game code, single player, automatic
 **Not tested:**
 
 - **Multiplayer with two real computers.** Everything is synchronised by design, but only the host's side was exercised.
+  (3.5.0 added a simulated second player; see the 3.5.0 section above.)
 - **Pressing the real mouse and F8 keys.** The tests called the code behind them directly.
 - **Balance over a full 12+ day run.** Numbers come from single fights at set days. Use the config to adjust.
 - **Sound.** It ran muted, so volumes and pitches were chosen without listening.
@@ -42,11 +131,11 @@ Tested in an isolated copy of the game (real game code, single player, automatic
 
 | Folder | Content |
 |---|---|
-| `Core/` | Plugin entry, log, config, match lifecycle (`Session`), network messages (`ModNet`), asset bundle loader, patch runner, cached game references |
+| `Core/` | Plugin entry, log, config, match lifecycle (`Session`), network messages (`ModNet`, `NetRead`), guards for the game's own packet handlers (`VanillaGuards`), asset bundle loader, patch runner, cached game references |
 | `Items/` | Item registry and recipes, legendary tools, gems, Phasium, Astral tier, charms, procedural models and icons |
 | `Bosses/` | Archetype definitions, spawner, AI brains, hazards, drop tables, shrines, schedules, raid boss |
 | `WorldGen/` | Structure multipliers, Astral Crystal starfall |
-| `UI/` | HUD canvas, banners, boss bar, cooldown row, floating text, powerup choice, armor slot fix |
+| `UI/` | HUD canvas, banners, boss bar, cooldown row, floating text, powerup choice window and chest choice routing (`ChestChoices`), armor slot fix |
 | `Systems/` | Abilities, projectiles, combat hooks, set bonuses, status effects, cooldowns, scaler, particles, sound, test tools |
 
 Principles:
@@ -199,4 +288,4 @@ Every entry is explained in the file itself. `[Host]` means only the host's valu
 The panel works for the host only. Day changes made with it do not count towards your "longest survived" statistic, but kills and pickups do count as normal.
 Switch `Enabled` back to `false` when you are done.
 
-If something looks wrong, check `BepInEx/LogOutput.log`. A healthy start shows `Harmony: 33 patch classes applied, 0 failed.`
+If something looks wrong, check `BepInEx/LogOutput.log`. A healthy start shows `Harmony: 37 patch classes applied, 0 failed.` (3.0.0: 33.)

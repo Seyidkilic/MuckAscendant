@@ -18,7 +18,12 @@ namespace MuckIlkMod.Bosses
         /// <summary>Host only. Returns the mob id, or -1 if nothing was spawned.</summary>
         public static int Spawn(ArchetypeDef def, Vector3 position, Mob.BossType bossType = Mob.BossType.BossShrine)
         {
-            if (!LocalClient.serverOwner || def == null || def.Mob == null || MobManager.Instance == null) return -1;
+            if (!LocalClient.serverOwner || def == null || MobManager.Instance == null || MobSpawner.Instance == null || def.Mob == null) return -1;
+
+            // Every caller passes a point near the ground; snapping it keeps bosses from appearing inside the terrain
+            // (they would fall through it) or in mid-air on top of trees and buildings.
+            Vector3 ground, normal;
+            if (GameRefs.GroundAt(position, out ground, out normal) && Mathf.Abs(ground.y - position.y) < 25f) position = ground + Vector3.up * 0.2f;
 
             bool raid = def.Kind == ArchetypeKind.VoidSovereign;
             float health = def.Health * (raid ? RaidHealth() : def.IsMiniBoss ? MiniBossHealth() : 1f);
@@ -68,6 +73,7 @@ namespace MuckIlkMod.Bosses
         [HarmonyPatch(typeof(MobSpawner), "SpawnMob")]
         private static class SpawnMobPatch
         {
+            // Must never throw: the game would then not create the mob at all and lose track of its id.
             private static void Prefix(ref int guardianType, out int __state)
             {
                 __state = guardianType;
@@ -76,17 +82,23 @@ namespace MuckIlkMod.Bosses
 
             private static void Postfix(int mobId, int __state)
             {
-                ArchetypeKind kind;
-                float scale, damage;
-                Mob mob;
-                if (!TryDecode(__state, out kind, out scale, out damage) || !MobManager.Instance.mobs.TryGetValue(mobId, out mob)) return;
-                ArchetypeDef def = Archetypes.Get(kind);
-                if (def == null)
+                try
                 {
-                    Log.Warn("Unknown archetype " + (int)kind + " (different mod version in the lobby?)");
-                    return;
+                    ArchetypeKind kind;
+                    float scale, damage;
+                    Mob mob;
+                    if (!TryDecode(__state, out kind, out scale, out damage) || MobManager.Instance == null || MobManager.Instance.mobs == null
+                        || !MobManager.Instance.mobs.TryGetValue(mobId, out mob) || mob == null) return;
+                    ArchetypeDef def = Archetypes.Get(kind);
+                    if (def == null)
+                    {
+                        Log.Warn("Unknown archetype " + (int)kind + " (different mod version in the lobby?)");
+                        return;
+                    }
+                    if (mob.GetComponent<EliteMob>() != null) return;
+                    Log.Guard("Creating " + def.Name, () => mob.gameObject.AddComponent<EliteMob>().Setup(mob, def, scale, damage));
                 }
-                Log.Guard("Creating " + def.Name, () => mob.gameObject.AddComponent<EliteMob>().Setup(mob, def, scale, damage));
+                catch (Exception e) { Log.PatchFailed("MobSpawner.SpawnMob", e); }
             }
         }
     }

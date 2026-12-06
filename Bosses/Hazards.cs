@@ -58,6 +58,7 @@ namespace MuckIlkMod.Bosses
         }
 
         private const float PoolTick = 0.5f;
+        private const int MaxActive = 384;              // far above any real fight; protects against a flood of messages
         private const float WaveThickness = 1.3f;
         private const float MeteorHeight = 45f;
 
@@ -97,9 +98,14 @@ namespace MuckIlkMod.Bosses
             Session.Ended += Clear;
             ModNet.OnClient(NetOp.Hazard, (sender, packet) =>
             {
-                var kind = (HazardKind)packet.ReadInt();
-                Vector3 a = packet.ReadVector3(), b = packet.ReadVector3();
-                float radius = packet.ReadFloat(), duration = packet.ReadFloat(), damage = packet.ReadFloat();
+                var kind = NetRead.Enum<HazardKind>(packet, "hazard");
+                Vector3 a = NetRead.Position(packet, "position");
+                Vector3 b = NetRead.Vector(packet, 1000f, "motion");
+                float radius = NetRead.Float(packet, 0f, 200f, "radius");
+                float duration = NetRead.Float(packet, 0f, 60f, "duration");
+                float damage = NetRead.Float(packet, 0f, 1000000f, "damage");
+                // Announced while this player is still loading or has already left: nothing to show or to dodge.
+                if (!Session.InGame || active.Count >= MaxActive) return;
                 Begin(kind, a, b, radius, duration, damage);
             });
         }
@@ -218,7 +224,15 @@ namespace MuckIlkMod.Bosses
             {
                 if (i >= active.Count) continue;                // a hit ended the match and cleared the list
                 Hazard hazard = active[i];
-                if (Step(hazard, Time.time - hazard.Start)) continue;
+                bool running;
+                // One broken hazard is removed; it must not stop every other one, every frame.
+                try { running = Step(hazard, Time.time - hazard.Start); }
+                catch (System.Exception e)
+                {
+                    Log.Limited("Hazard " + hazard.Kind, "Hazard " + hazard.Kind + " failed and was removed: " + e, true);
+                    running = false;
+                }
+                if (running) continue;
                 if (hazard.Visual != null) Destroy(hazard.Visual);
                 active.Remove(hazard);
             }
@@ -386,7 +400,7 @@ namespace MuckIlkMod.Bosses
 
         private static void Hurt(Hazard hazard, Vector3 center)
         {
-            if (StatusEffects.Invulnerable) return;
+            if (StatusEffects.Invulnerable || LocalClient.instance == null || !Session.LocalPlayerAlive) return;
             PlayerMovement player = PlayerMovement.Instance;
             Vector3 position = player.transform.position;
             Style style = hazard.Style;
@@ -406,6 +420,7 @@ namespace MuckIlkMod.Bosses
             player.grounded = false;
             // Several hits in a row must not add up to a trip across the island.
             Rigidbody body = player.GetRb();
+            if (body == null) return;
             body.velocity = Vector3.ClampMagnitude(body.velocity + away * style.Knock + Vector3.up * style.Lift, 30f);
             player.PushPlayer();
         }

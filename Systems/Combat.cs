@@ -99,7 +99,7 @@ namespace MuckIlkMod.Systems
         {
             private static void Postfix(HitableMob __instance, int damage, int hitEffect, int hitWeaponType)
             {
-                if (hitEffect == (int)HitEffect.Crit && hitWeaponType >= 0 && damage > 0 && Session.InGame)
+                if (__instance != null && hitEffect == (int)HitEffect.Crit && hitWeaponType >= 0 && damage > 0 && Session.InGame)
                     Log.Guard("Crit effects", () => OnCrit(__instance, damage));
             }
         }
@@ -109,12 +109,17 @@ namespace MuckIlkMod.Systems
         {
             private static void Postfix(PlayerStatus __instance, Mob mob)
             {
-                int siphons = CharmRegistry.Owned(CharmRegistry.VoidSiphon);
-                if (siphons <= 0) return;
-                int heal = Mathf.CeilToInt(__instance.maxHp * (0.03f + 0.02f * siphons));
-                __instance.Heal(heal);
-                Cooldowns.ReduceAll(Mathf.Min(3f, 0.5f + 0.5f * siphons));
-                if (mob != null) PlayerFx.Play(PlayerFxKind.Siphon, GameRefs.BodyCenter(mob), PlayerMovement.Instance.transform.position);
+                try
+                {
+                    if (__instance == null || !Session.LocalPlayerAlive) return;
+                    int siphons = CharmRegistry.Owned(CharmRegistry.VoidSiphon);
+                    if (siphons <= 0) return;
+                    int heal = Mathf.CeilToInt(__instance.maxHp * (0.03f + 0.02f * siphons));
+                    __instance.Heal(heal);
+                    Cooldowns.ReduceAll(Mathf.Min(3f, 0.5f + 0.5f * siphons));
+                    if (mob != null) PlayerFx.Play(PlayerFxKind.Siphon, GameRefs.BodyCenter(mob), PlayerMovement.Instance.transform.position);
+                }
+                catch (System.Exception e) { Log.PatchFailed("PlayerStatus.AddKill", e); }
             }
         }
 
@@ -123,25 +128,37 @@ namespace MuckIlkMod.Systems
         {
             private static bool Prefix(PlayerStatus __instance, ref int damageTaken, int damageType)
             {
-                if (damageTaken <= 0 || __instance.IsPlayerDead()) return true;
-                bool fromEnemy = damageType != (int)PlayerStatus.DamageType.Drown;
-                if (fromEnemy)
+                // On any failure the hit is handled by the game as usual: never lose or double a hit.
+                int original = damageTaken;
+                try
                 {
-                    if (StatusEffects.Invulnerable)
+                    if (__instance == null || damageTaken <= 0 || __instance.IsPlayerDead() || PlayerMovement.Instance == null) return true;
+                    bool fromEnemy = damageType != (int)PlayerStatus.DamageType.Drown;
+                    if (fromEnemy)
                     {
-                        FloatingText.Show(InFrontOfPlayer(), "IMMUNE", Color.white, 0.8f);
-                        return false;
+                        if (StatusEffects.Invulnerable)
+                        {
+                            FloatingText.Show(InFrontOfPlayer(), "IMMUNE", Color.white, 0.8f);
+                            return false;
+                        }
+                        damageTaken = SetBonuses.Absorb(damageTaken);
+                        if (damageTaken <= 0) return false;
                     }
-                    damageTaken = SetBonuses.Absorb(damageTaken);
-                    if (damageTaken <= 0) return false;
+                    return damageTaken < __instance.hp + __instance.shield || !Charms.TryRevive(__instance);
                 }
-                return damageTaken < __instance.hp + __instance.shield || !Charms.TryRevive(__instance);
+                catch (System.Exception e)
+                {
+                    Log.PatchFailed("PlayerStatus.HandleDamage", e);
+                    damageTaken = original;
+                    return true;
+                }
             }
         }
 
         public static Vector3 InFrontOfPlayer()
         {
-            Transform camera = PlayerMovement.Instance.playerCam;
+            Transform camera = PlayerMovement.Instance != null ? PlayerMovement.Instance.playerCam : null;
+            if (camera == null) return PlayerMovement.Instance != null ? PlayerMovement.Instance.transform.position + Vector3.up * 2f : Vector3.zero;
             return camera.position + camera.forward * 4f + Vector3.up * 0.2f;
         }
     }

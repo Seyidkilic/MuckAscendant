@@ -62,7 +62,9 @@ namespace MuckIlkMod.Items
                     if (all.Count == 0) CreateAll();
                     foreach (Powerup charm in all)
                     {
+                        if (charm == null) continue;
                         int id = __instance.allPowerups.Count;
+                        while (__instance.allPowerups.ContainsKey(id)) id++;
                         charm.id = id;
                         __instance.allPowerups.Add(id, charm);
                         __instance.stringToPowerupId[charm.name] = id;

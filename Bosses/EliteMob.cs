@@ -18,7 +18,7 @@ namespace MuckIlkMod.Bosses
         public float DamageMultiplier { get; private set; }
 
         private float scale;
-        private bool prepared;
+        private bool prepared, killed;
         private float nextAura;
         private float haste = 1f, speed = 1f;
         private Light glow;
@@ -32,9 +32,10 @@ namespace MuckIlkMod.Bosses
             Session.Ended += live.Clear;
             ModNet.OnClient(NetOp.MobBlink, (sender, packet) =>
             {
-                EliteMob elite = Find(packet.ReadInt());
-                Vector3 position = packet.ReadVector3();
-                if (elite != null) elite.BlinkTo(position);
+                EliteMob elite = Find(NetRead.Int(packet, 0, int.MaxValue, "mob"));
+                Vector3 position = NetRead.Position(packet, "position");
+                // An unknown id is a monster that already died here, or was never built: nothing to move.
+                if (elite != null && elite.Mob != null) elite.BlinkTo(position);
             });
         }
 
@@ -55,13 +56,13 @@ namespace MuckIlkMod.Bosses
             live[mob.GetId()] = this;
 
             foreach (HitboxDamage hitbox in GetComponentsInChildren<HitboxDamage>(true))
-                hitbox.baseDamage = Mathf.RoundToInt(hitbox.baseDamage * damage);
+                if (hitbox != null) hitbox.baseDamage = Mathf.RoundToInt(hitbox.baseDamage * damage);
 
             // The game's boss bar was filled in before the name changed, or not at all for ordinary monsters.
             BossUI bar = BossUI.Instance;
             if (bar == null || !def.IsMiniBoss) return;
             if (bar.currentBoss == null) bar.SetBoss(mob);
-            if (bar.currentBoss == mob) bar.bossName.text = def.Name.ToUpperInvariant();
+            if (bar.currentBoss == mob && bar.bossName != null) bar.bossName.text = def.Name.ToUpperInvariant();
         }
 
         // Runs after every Start() of the monster, because those read the spawn multipliers.
@@ -89,7 +90,9 @@ namespace MuckIlkMod.Bosses
         // Attack animations, and everything the game times by them, run faster.
         private void SetHaste(float factor)
         {
-            for (int i = 0; i < Mob.attackTimes.Length; i++) Mob.attackTimes[i] *= haste / factor;
+            if (factor <= 0f) factor = 1f;
+            if (Mob.attackTimes != null)
+                for (int i = 0; i < Mob.attackTimes.Length; i++) Mob.attackTimes[i] *= haste / factor;
             haste = factor;
             if (Mob.animator != null) Mob.animator.speed = factor;
         }
@@ -132,7 +135,8 @@ namespace MuckIlkMod.Bosses
 
         private void Update()
         {
-            if (!prepared) Prepare();
+            if (Mob == null || Def == null) return;
+            if (!prepared && !Log.Guard("Preparing " + Def.Name, Prepare)) prepared = true;
             if (Time.time < nextAura) return;
             nextAura = Time.time + 0.12f;
             if (!Vfx.Near(transform.position, 70f)) return;
@@ -146,8 +150,11 @@ namespace MuckIlkMod.Bosses
             if (Mob != null && live.TryGetValue(Mob.GetId(), out current) && current == this) live.Remove(Mob.GetId());
         }
 
+        // The kill can be reported more than once (two killing blows in the same moment), but drops only once.
         private void Killed()
         {
+            if (killed) return;
+            killed = true;
             live.Remove(Mob.GetId());
             Vfx.Explosion(transform.position + Vector3.up, Def.Tint, 6f);
             Sfx.Play(Sfx.Shatter, transform.position, 1f, 0.8f, 110f);
@@ -163,19 +170,23 @@ namespace MuckIlkMod.Bosses
             [HarmonyPriority(Priority.High)]
             private static void Prefix(HitableMob __instance, ref int damage)
             {
-                if (damage <= 0 || live.Count == 0 || __instance.mob == null) return;
-                EliteMob elite = Find(__instance.mob.GetId());
-                if (elite == null) return;
-                if (elite.Def.Kind == ArchetypeKind.VoidSovereign && RaidBoss.Immune)
+                try
                 {
-                    damage = 0;
-                    elite.Say("IMMUNE", Color.white);
+                    if (damage <= 0 || live.Count == 0 || __instance == null || __instance.mob == null) return;
+                    EliteMob elite = Find(__instance.mob.GetId());
+                    if (elite == null || elite.Def == null) return;
+                    if (elite.Def.Kind == ArchetypeKind.VoidSovereign && RaidBoss.Immune)
+                    {
+                        damage = 0;
+                        elite.Say("IMMUNE", Color.white);
+                    }
+                    else if (elite.Def.PhysicalResist > 0f && !Combat.MagicHit)
+                    {
+                        damage = Mathf.Max(1, Mathf.RoundToInt(damage * (1f - elite.Def.PhysicalResist)));
+                        if (elite.Def.PhysicalResist >= 0.2f) elite.Say("RESIST", elite.Def.Tint);
+                    }
                 }
-                else if (elite.Def.PhysicalResist > 0f && !Combat.MagicHit)
-                {
-                    damage = Mathf.Max(1, Mathf.RoundToInt(damage * (1f - elite.Def.PhysicalResist)));
-                    if (elite.Def.PhysicalResist >= 0.2f) elite.Say("RESIST", elite.Def.Tint);
-                }
+                catch (System.Exception e) { Log.PatchFailed("HitableMob.Hit (resist)", e); }
             }
         }
 
@@ -193,8 +204,12 @@ namespace MuckIlkMod.Bosses
         {
             private static void Prefix(HitableMob __instance)
             {
-                EliteMob elite = __instance.mob != null ? Find(__instance.mob.GetId()) : null;
-                if (elite != null) Log.Guard("Death of " + elite.Def.Name, elite.Killed);
+                try
+                {
+                    EliteMob elite = __instance != null && __instance.mob != null ? Find(__instance.mob.GetId()) : null;
+                    if (elite != null) Log.Guard("Death of " + elite.Def.Name, elite.Killed);
+                }
+                catch (System.Exception e) { Log.PatchFailed("HitableMob.OnKill", e); }
             }
         }
     }

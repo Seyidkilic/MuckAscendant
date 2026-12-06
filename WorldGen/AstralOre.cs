@@ -21,32 +21,68 @@ namespace MuckIlkMod.WorldGen
         private const int MinimumPickaxeTier = 4;       // Adamantite pickaxe, Efsane Kazma, Omni-Tool
         public const float FallSeconds = 2.2f;
 
+        private const int MaxId = FirstId + 1000000;
+
         private static int nextId = FirstId;
         private static Mesh nodeMesh;
         private static Material nodeMaterial;
+        // Host: where each node of this match landed, so a player who announces itself can be brought up to date.
+        private static readonly Dictionary<int, Vector3> landed = new Dictionary<int, Vector3>();
 
         public static void Init()
         {
-            Session.Starting += () => nextId = FirstId;
+            Session.Starting += () =>
+            {
+                nextId = FirstId;
+                landed.Clear();
+            };
+            Session.Ended += landed.Clear;
             ModNet.OnClient(NetOp.OreSpawn, (sender, packet) =>
             {
-                int id = packet.ReadInt(), hp = packet.ReadInt();
-                Vector3 position = packet.ReadVector3();
-                AstralShower.Begin(id, hp, position, packet.ReadFloat());
+                int id = NetRead.Int(packet, FirstId, MaxId, "node");
+                int hp = NetRead.Int(packet, 1, 100000000, "health");
+                Vector3 position = NetRead.Position(packet, "position");
+                float delay = NetRead.Float(packet, -10f, 600f, "delay");
+                // A negative delay is a node that is already standing: built at once, without the falling star.
+                if (delay < 0f) Log.Guard("Astral Crystal", () => Build(id, hp, position));
+                else AstralShower.Begin(id, hp, position, delay);
             });
+            ModNet.PeerReady += Resync;
         }
 
         /// <summary>Host only.</summary>
         public static void SpawnNode(Vector3 position, float delay)
         {
+            if (nextId >= MaxId) return;
             int id = nextId++;
-            ModNet.Broadcast(NetOp.OreSpawn, p =>
+            landed[id] = position;
+            Send(-1, id, ModConfig.AstralNodeHp.Value, position, delay);
+        }
+
+        // -1 = everyone. Building is idempotent on every client, so resending standing nodes can only fill a gap.
+        private static void Send(int client, int id, int hp, Vector3 position, float delay)
+        {
+            Action<Packet> write = p =>
             {
                 p.Write(id);
-                p.Write(ModConfig.AstralNodeHp.Value);
+                p.Write(hp);
                 p.Write(position);
                 p.Write(delay);
-            });
+            };
+            if (client < 0) ModNet.Broadcast(NetOp.OreSpawn, write);
+            else ModNet.SendTo(client, NetOp.OreSpawn, write);
+        }
+
+        private static void Resync(int client, int protocol)
+        {
+            if (LocalClient.instance == null || client == LocalClient.instance.myId || ResourceManager.Instance == null) return;
+            foreach (KeyValuePair<int, Vector3> node in landed)
+            {
+                GameObject standing;
+                if (!ResourceManager.Instance.list.TryGetValue(node.Key, out standing) || standing == null) continue;
+                Hitable hitable = standing.GetComponent<Hitable>();
+                if (hitable != null && hitable.hp > 0) Send(client, node.Key, hitable.hp, node.Value, -1f);
+            }
         }
 
         public static int CountNodes()
@@ -60,13 +96,19 @@ namespace MuckIlkMod.WorldGen
         public static void Build(int id, int hp, Vector3 position)
         {
             ResourceManager resources = ResourceManager.Instance;
+            if (resources == null || resources.list == null || resources.list.ContainsKey(id) || AstralContent.AstralCrystal == null) return;
             HitableRock template = FindTemplate();
-            if (resources == null || template == null || resources.list.ContainsKey(id)) return;
+            if (template == null) return;
 
             GameObject node = Object.Instantiate(template.gameObject, position, Quaternion.Euler(0f, id * 77f % 360f, 0f));
             node.name = "Astral Crystal Node";
             node.SetActive(true);
             var rock = node.GetComponent<HitableRock>();
+            if (rock == null)
+            {
+                Object.Destroy(node);
+                return;
+            }
             rock.entityName = "Astral Crystal";
             rock.SetId(id);
             rock.hp = rock.maxHp = hp;
@@ -84,8 +126,10 @@ namespace MuckIlkMod.WorldGen
             Vector3 scale = Vector3.one * 2.6f;
             node.transform.localScale = scale;
             rock.SetDefaultScale(scale);
-            node.GetComponentInChildren<MeshFilter>().sharedMesh = nodeMesh;
-            node.GetComponentInChildren<MeshRenderer>().sharedMaterial = nodeMaterial;
+            var filter = node.GetComponentInChildren<MeshFilter>();
+            var meshRenderer = node.GetComponentInChildren<MeshRenderer>();
+            if (filter != null) filter.sharedMesh = nodeMesh;
+            if (meshRenderer != null) meshRenderer.sharedMaterial = nodeMaterial;
             var body = node.GetComponent<SphereCollider>();
             if (body != null)
             {
@@ -132,10 +176,17 @@ namespace MuckIlkMod.WorldGen
         {
             private static void Postfix(Transform dropTransform)
             {
-                if (Session.Day < ModConfig.AstralStartDay.Value || Random.value >= ModConfig.VoidiumDropChance.Value) return;
-                var mob = dropTransform.GetComponent<Mob>();
-                if (mob == null || mob.mobType == null || mob.mobType.behaviour == MobType.MobBehaviour.Neutral) return;
-                Bosses.EliteLoot.Drop(AstralContent.VoidiumShard, 1, dropTransform.position);
+                try
+                {
+                    if (dropTransform == null || AstralContent.VoidiumShard == null) return;
+                    if (Session.Day < ModConfig.AstralStartDay.Value || Random.value >= ModConfig.VoidiumDropChance.Value) return;
+                    var mob = dropTransform.GetComponent<Mob>();
+                    if (mob == null || mob.mobType == null || mob.mobType.behaviour == MobType.MobBehaviour.Neutral) return;
+                    // Archetypes and Voidlings have their own Voidium lines; this would double them.
+                    if (dropTransform.GetComponent<Bosses.EliteMob>() != null) return;
+                    Bosses.EliteLoot.Drop(AstralContent.VoidiumShard, 1, dropTransform.position);
+                }
+                catch (Exception e) { Log.PatchFailed("LootExtra.DropMobLoot (Voidium)", e); }
             }
         }
     }

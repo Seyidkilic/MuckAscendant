@@ -33,24 +33,26 @@ namespace MuckIlkMod.Systems
 
         public static void Init()
         {
+            // The host checks the effect and relays it with the sender's id, so nobody can show effects in another's name.
             ModNet.OnHost(NetOp.PlayerFx, (sender, packet) =>
             {
-                int kind = packet.ReadInt();
-                Vector3 a = packet.ReadVector3(), b = packet.ReadVector3();
+                var kind = NetRead.Enum<PlayerFxKind>(packet, "effect");
+                Vector3 a = NetRead.Position(packet, "from"), b = NetRead.Position(packet, "to");
                 ModNet.Broadcast(NetOp.PlayerFx, p =>
                 {
                     p.Write(sender);
-                    p.Write(kind);
+                    p.Write((int)kind);
                     p.Write(a);
                     p.Write(b);
                 });
             });
             ModNet.OnClient(NetOp.PlayerFx, (sender, packet) =>
             {
-                int actor = packet.ReadInt();
-                var kind = (PlayerFxKind)packet.ReadInt();
-                Vector3 a = packet.ReadVector3(), b = packet.ReadVector3();
-                if (actor != LocalClient.instance.myId) Show(kind, a, b, false);
+                int actor = NetRead.Int(packet, 0, 4096, "player");
+                var kind = NetRead.Enum<PlayerFxKind>(packet, "effect");
+                Vector3 a = NetRead.Position(packet, "from"), b = NetRead.Position(packet, "to");
+                // Purely visual, so it is skipped while loading; the acting player already saw it.
+                if (Session.InGame && LocalClient.instance != null && actor != LocalClient.instance.myId) Show(kind, a, b, false);
             });
         }
 

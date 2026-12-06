@@ -90,6 +90,12 @@ namespace MuckIlkMod.Items
         /// </summary>
         public static bool SetRecipe(InventoryItem item, InventoryItem station, int craftAmount, params InventoryItem.CraftRequirement[] needs)
         {
+            if (item == null)
+            {
+                Log.Error("A recipe was set for an item that could not be created.");
+                return false;
+            }
+            if (needs == null) needs = new InventoryItem.CraftRequirement[0];
             foreach (InventoryItem.CraftRequirement need in needs)
             {
                 if (need != null && need.item != null) continue;
@@ -129,6 +135,12 @@ namespace MuckIlkMod.Items
         private static class CraftingUiStartPatch
         {
             private static void Prefix(CraftingUI __instance)
+            {
+                try { AddRecipes(__instance); }
+                catch (Exception e) { Log.PatchFailed("CraftingUI.Start", e); }
+            }
+
+            private static void AddRecipes(CraftingUI __instance)
             {
                 string station = StationOf(__instance);
                 if (__instance.tabs == null || station == null) return;
@@ -174,7 +186,7 @@ namespace MuckIlkMod.Items
         {
             private static void Postfix(UiEvents __instance)
             {
-                if (!ModConfig.UnlockRecipesImmediately.Value || unlockedSoft == null) return;
+                if (!ModConfig.UnlockRecipesImmediately.Value || unlockedSoft == null || __instance == null) return;
                 bool[] unlocked = unlockedSoft(__instance);
                 if (unlocked == null) return;
                 foreach (Entry entry in entries)

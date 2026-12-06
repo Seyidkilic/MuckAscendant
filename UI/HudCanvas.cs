@@ -219,9 +219,10 @@ namespace MuckIlkMod.UI
         {
             ModNet.OnClient(NetOp.Banner, (sender, packet) =>
             {
-                string heading = packet.ReadString(), detail = packet.ReadString();
-                Vector3 rgb = packet.ReadVector3();
-                Local(heading, detail, new Color(rgb.x, rgb.y, rgb.z), packet.ReadFloat());
+                string heading = NetRead.Text(packet, 80, "heading"), detail = NetRead.Text(packet, 160, "detail");
+                Vector3 rgb = NetRead.Vector(packet, 4f, "colour");
+                float seconds = NetRead.Float(packet, 0f, 60f, "duration");
+                if (Session.InGame) Local(heading, detail, new Color(rgb.x, rgb.y, rgb.z), seconds);
             });
         }
 
