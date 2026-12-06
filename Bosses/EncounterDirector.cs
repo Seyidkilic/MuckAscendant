@@ -1,4 +1,5 @@
 using MuckAscendant.Core;
+using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using UnityEngine;
 
@@ -16,7 +17,24 @@ namespace MuckAscendant.Bosses
         private int lastDay;
         private int lastNight;
 
-        private void Awake() { Session.Starting += ResetState; }
+        private void Awake()
+        {
+            Session.Starting += ResetState;
+            SaveHooks.Register("encounters", CaptureSave, RestoreSave);
+        }
+
+        private JsonObject CaptureSave()
+        {
+            return new JsonObject().Set("lastDay", lastDay).Set("lastNight", lastNight).Set("shrinesDone", shrinesDone);
+        }
+
+        // The archetype shrines themselves are restored by their own section; they are never placed a second time.
+        private void RestoreSave(JsonObject data)
+        {
+            lastDay = Mathf.Max(0, data.Int("lastDay", 0));
+            lastNight = Mathf.Max(0, data.Int("lastNight", 0));
+            shrinesDone = true;
+        }
 
         private void ResetState()
         {
@@ -28,7 +46,7 @@ namespace MuckAscendant.Bosses
 
         private void Update()
         {
-            if (!Session.IsHost || !Session.InGame || GameManager.gameSettings.gameMode != GameSettings.GameMode.Survival) return;
+            if (!Session.IsHost || !Session.InGame || SaveSession.Restoring || GameManager.gameSettings.gameMode != GameSettings.GameMode.Survival) return;
             playTime += Time.deltaTime;
             if (!shrinesDone && playTime > ShrineDelay + shrineAttempts * 3f) PlaceShrines();
 

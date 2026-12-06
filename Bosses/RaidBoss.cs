@@ -4,6 +4,7 @@ using HarmonyLib;
 using MuckAscendant.Core;
 using MuckAscendant.Items;
 using MuckAscendant.Systems;
+using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using UnityEngine;
 
@@ -53,6 +54,8 @@ namespace MuckAscendant.Bosses
         {
             Session.Starting += ResetState;
             Session.Ended += ResetState;
+            SaveHooks.Register("raidBoss", CaptureSave, RestoreSave);
+            SaveHooks.MobsRestored += ResumeSovereign;
             ModNet.OnClient(NetOp.BossState, (sender, packet) =>
             {
                 int id = NetRead.Int(packet, -1, int.MaxValue, "mob");
@@ -80,6 +83,7 @@ namespace MuckAscendant.Bosses
             mobId = -1;
             lastDay = 0;
             duskPending = false;
+            savedMob = -1;
             if (instance != null) instance.StopAllCoroutines();
         }
 
@@ -114,10 +118,48 @@ namespace MuckAscendant.Bosses
             });
         }
 
+        // ---------------------------------------------------------------- save and load (host)
+
+        private static int savedMob = -1;
+        private static RaidState savedState;
+
+        private static JsonObject CaptureSave()
+        {
+            // A ritual in progress is saved as "comes at nightfall": it starts again at the next dusk.
+            var data = new JsonObject().Set("lastDay", lastDay).Set("duskPending", duskPending || State == RaidState.Arriving);
+            if (Current != null) data.Set("mob", mobId).Set("state", (int)State);
+            return data;
+        }
+
+        private static void RestoreSave(JsonObject data)
+        {
+            lastDay = Mathf.Max(0, data.Int("lastDay", 0));
+            duskPending = data.Bool("duskPending", false);
+            savedMob = data.Int("mob", -1);
+            savedState = (RaidState)Mathf.Clamp(data.Int("state", (int)RaidState.Combat), 0, (int)RaidState.Fallen);
+        }
+
+        private static void ResumeSovereign(Dictionary<int, int> mobIds)
+        {
+            int id;
+            if (savedMob < 0 || instance == null || !mobIds.TryGetValue(savedMob, out id)) return;
+            savedMob = -1;
+            instance.StartCoroutine(instance.ResumeAfterSpawn(id, savedState));
+        }
+
+        // The restored boss sets itself up over a few frames (elite setup, brain, health), then continues its fight.
+        private IEnumerator ResumeAfterSpawn(int id, RaidState state)
+        {
+            yield return new WaitForSecondsRealtime(1.5f);
+            EliteMob boss = EliteMob.Find(id);
+            SovereignBrain brain = boss != null ? boss.GetComponent<SovereignBrain>() : null;
+            if (brain != null) brain.ResumeAt(state);
+        }
+
         private void Update()
         {
             if (State == RaidState.Arriving) AnimateRitual();
-            if (!Session.IsHost || !Session.InGame || GameManager.gameSettings.gameMode != GameSettings.GameMode.Survival) return;
+            if (!Session.IsHost || !Session.InGame || SaveSession.Restoring || GameManager.gameSettings.gameMode != GameSettings.GameMode.Survival) return;
             int day = Session.Day;
             if (day > lastDay)
             {
@@ -273,6 +315,21 @@ namespace MuckAscendant.Bosses
             }
             Leash();
             base.Update();
+        }
+
+        /// <summary>Host, for a boss restored from a save: continues in combat, or enraged if it was before.</summary>
+        public void ResumeAt(RaidState saved)
+        {
+            if (saved == RaidState.Enraged || saved == RaidState.Transition && HealthFraction <= ModConfig.RaidBossEnrageThreshold.Value)
+            {
+                state = RaidState.Enraged;
+                Haste = ModConfig.RaidBossEnrageSpeed.Value;
+                Elite.SetSpeed(1f);
+                nextMinions = Time.time + MinionInterval / 2f;
+                RaidBoss.SetState(RaidState.Enraged, Mob.GetId(), transform.position);
+                return;
+            }
+            Change(RaidState.Combat);
         }
 
         private void Change(RaidState next)

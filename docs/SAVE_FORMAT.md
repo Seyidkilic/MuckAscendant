@@ -1,0 +1,142 @@
+# Muck Ascendant save format
+
+Reference for the save files written by Muck Ascendant 4.0.0 and later (schema 1).
+
+## Where saves live
+
+```
+%USERPROFILE%\AppData\LocalLow\Dani\Muck\MuckAscendant\Saves\
+```
+
+This is Unity's `Application.persistentDataPath` for Muck, outside the game and BepInEx folders, so reinstalling
+either keeps the saves. One slot is made of these files:
+
+| File | Purpose |
+|---|---|
+| `<slot>.json` | The current save |
+| `<slot>.json.bak` | The previous save of the same slot |
+| `<slot>.json.tmp` | Exists only while a save is being written |
+
+Slot ids look like `world-20261206-184512` and contain only letters, digits, `-` and `_`.
+
+## Writing and safety
+
+1. The document is written to `.tmp` as plain ASCII JSON and flushed to disk.
+2. The `.tmp` file is read back and parsed. If it is not a valid Muck Ascendant save, nothing is replaced.
+3. The `.tmp` file replaces the main file, and the old main file becomes `.bak`. The replace is atomic where the
+   platform supports it, with a copy fallback otherwise.
+
+On load, a damaged main file falls back to its `.bak`. The Continue screen shows such a slot as damaged and offers
+**Use Backup**. A save with a higher `schema` than this version knows is listed but never loaded or overwritten.
+
+## Forward compatibility
+
+- **Keys, not ids.** Items, powerups and monsters are stored by key together with their numeric id:
+  - Vanilla content uses `muck:<slug>`, for example `muck:wood`.
+  - Mod content uses `ascendant:<slug>`, for example `ascendant:astral_crystal`.
+  - Loading resolves the key first. The id is used only when the key is unknown, and that fallback is logged.
+- **Unknown data is kept.** Top-level keys, `ascendant` sections and fields this version does not know are copied
+  into the next save unchanged.
+- **Quarantine.** Saved entries that refer to content the running version does not know go to `world.quarantine`
+  (or a player record's `quarantine`) instead of being lost.
+- **Extensions.** `extensions.postGame` is reserved for the post-game update (Phase 2).
+
+## Document layout
+
+```jsonc
+{
+  "format": "MuckAscendant.Save",    // fixed marker
+  "schema": 1,                       // layout version; a newer schema is never loaded
+  "modVersion": "4.0.0",
+  "protocol": 3,                     // mod network protocol of the writer
+  "gameVersion": "...",
+  "meta": {                          // what the Continue screen shows
+    "name": "Host's Island", "savedUtc": "2026-12-06T18:45:12.0000000Z",
+    "day": 9, "difficulty": "Normal", "mode": "Survival", "players": ["Host", "Friend"]
+  },
+  "settings": { "seed": 123, "gameMode": 0, "friendlyFire": 0, "difficulty": 1, "gameLength": 3 },
+  "worldGen": {                      // the island must be generated identically to be restored
+    "end": 4123, "count": 3980, "hash": 2166136261,
+    "bossShrines": 3, "battleShrines": 3, "lootChests": 3
+  },
+  "world": {
+    "clock": { "day": 9, "time": 0.31, "total": 9.31, "night": false, "bossNight": false, "bossRotation": ["muck:..."] },
+    "removed": [[12, 40], [77, 77]], // generated object ids that are gone (harvested, opened, used), as ranges
+    "damaged": [[310, 45]],          // [id, hp] of generated objects that were hit but still stand
+    "builds": [{ "id": 20001, "key": "muck:wood_wall", "item": 51, "pos": [1, 2, 3], "rot": 90, "hp": 120 }],
+    "chests": [{ "id": 20005, "build": true, "cells": [{ "c": 0, "key": "muck:coal", "id": 8, "n": 12 }], "progress": 1.4 }],
+    "boat": { "status": 1, "gems": true, "repaired": [5012, 5013] },
+    "items": [{ "key": "muck:rock", "id": 3, "n": 4, "pos": [0, 0, 0] }, { "powerup": "muck:dumbbell", "pid": 2, "pos": [0, 0, 0] }],
+    "mobs": [{ "id": 55, "key": "muck:cow", "type": 3, "pos": [0, 0, 0], "hp": 80, "maxHp": 100,
+               "mult": 1, "bossMult": 1, "bossType": 0, "guardian": -1 }],
+    "shrines": [{ "id": 1200, "mobs": [55, 56, 57] }],
+    "events": {},                    // reserved for world events
+    "quarantine": []
+  },
+  "ascendant": {                     // one section per mod system
+    "raidBoss": { "lastDay": 12, "duskPending": false, "mob": 90, "state": 5 },
+    "encounters": { "lastDay": 9, "lastNight": 8, "shrinesDone": true },
+    "astralOre": { "nextId": 2000004, "nodes": [{ "id": 2000002, "hp": 300, "maxHp": 400, "pos": [0, 0, 0] }] },
+    "astralShower": { "lastDay": 9 },
+    "archetypeShrines": { "shrines": [{ "kind": "InfernoLord", "kindId": 0, "pos": [0, 0, 0], "yaw": 45 }] }
+  },
+  "players": [ /* player records, see below */ ],
+  "extensions": { "postGame": {} }
+}
+```
+
+### Player record
+
+```jsonc
+{
+  "steamId": "7656119...", "name": "Friend", "lastSeenUtc": "...",
+  "alive": true, "pos": [10, 20, 30], "yaw": 180, "pitch": 5,
+  "hp": 90, "shield": 10, "stamina": 100, "hunger": 80, "dracula": 0,
+  "cells": [{ "c": 3, "key": "muck:wood", "id": 1, "n": 40 }],   // c = inventory cell index
+  "armor": [{ "c": 0, "key": "ascendant:astral_helmet", "id": 201, "n": 1 }],  // c = armor slot
+  "powerups": [{ "key": "muck:dumbbell", "id": 2, "n": 3 }, { "key": "ascendant:phoenix_ember", "id": 40, "n": 1 }],
+  "unlocks": { "hard": ["muck:..."], "soft": ["muck:..."], "stations": ["muck:..."] },
+  "cooldowns": { "Phoenix Ember": [42.5, 180] },                // [seconds left, total]
+  "owed": 1,                                                    // chest choices not answered when saved
+  "stats": { "Kills": 12, "Deaths": 1 }
+}
+```
+
+## Identity
+
+Players are matched to their records when they join a resumed match:
+
+1. **Steam id.** Used when it is unique both in the save and among the connected players.
+2. **Name.** Case-insensitive, among records nobody has claimed yet. This covers several players on one Steam account.
+3. **Fresh start.** A player with no matching record starts fresh and gets a new record.
+
+Records of absent players are kept untouched. Identity fields are always set by the host and are never taken from the
+file or from a player's message.
+
+## Restore order
+
+The host restores in three stages:
+
+1. **World and host.** First the generation fingerprint is checked. On a mismatch nothing is restored and the slot is
+   never overwritten. Otherwise these are restored:
+   - the clock (the game's own new-day logic runs for the saved day)
+   - removed and damaged objects
+   - buildings, which get new ids
+   - storage and furnaces, two frames later
+   - the ship
+   - the `ascendant` sections
+   - the host's own player
+2. **Players.** As each player's game announces itself, it receives the host's live world (idempotent) and then its own
+   record. Players without the save protocol (older versions) keep their fresh state, and the host is told.
+3. **Living things.** Once every player has been restored, or after 12 seconds:
+   - Items and powerup orbs are dropped again and monsters respawn with new ids.
+   - Battle shrines are relinked to their monsters, and the Void Sovereign resumes its fight.
+   - Monster health is applied a moment later.
+   - Everyone then gets `RestoreState` and a short grace period without damage.
+
+## Not saved
+
+- Hazards in flight, projectiles, status effects and particle effects.
+- Mobs from mob zones (they respawn by themselves).
+- A Void Sovereign ritual in progress: it starts again at the next dusk.
+- Battle shrines whose trigger object was already destroyed when the save was made.

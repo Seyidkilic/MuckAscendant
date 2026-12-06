@@ -3,6 +3,7 @@ using HarmonyLib;
 using MuckAscendant.Bosses;
 using MuckAscendant.Items;
 using MuckAscendant.Systems;
+using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using MuckAscendant.WorldGen;
 using UnityEngine;
@@ -55,6 +56,9 @@ namespace MuckAscendant.Core
             Combat.Init();
             PlayerFx.Init();
             WeaponAbilities.Init();
+            SaveTransfer.Init();
+            WorldState.Init();
+            SaveSession.Init();
 
             CreateSystems();
             PatchRunner.Apply(new Harmony(Guid));
@@ -79,6 +83,9 @@ namespace MuckAscendant.Core
             host.AddComponent<ChestChoices>();
             host.AddComponent<EncounterDirector>();
             host.AddComponent<ModNetDriver>();
+            host.AddComponent<SaveSession>();
+            host.AddComponent<SaveMenu>();
+            host.AddComponent<RestoreOverlay>();
         }
     }
 }

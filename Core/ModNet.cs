@@ -20,7 +20,11 @@ namespace MuckAscendant.Core
         MobBlink = 10,
         Hello = 11,             // player -> host, once per match: protocol version and mod version
         ChestOffer = 12,        // host -> the player who opened a loot chest: the three cards
-        ChestPick = 13          // that player -> host: the card that was chosen
+        ChestPick = 13,         // that player -> host: the card that was chosen
+        SnapshotRequest = 14,   // host -> players: send your player state for a save (protocol 3)
+        SnapshotChunk = 15,     // player -> host: one piece of a player state transfer
+        RestoreChunk = 16,      // host -> player: one piece of a world or player restore transfer
+        RestoreState = 17       // host -> players: a resumed match has finished restoring (grace period)
     }
 
     /// <summary>
@@ -32,9 +36,11 @@ namespace MuckAscendant.Core
     {
         /// <summary>
         /// 1 = 3.0.0 and the first 3.5.0 builds (no handshake). 2 = handshake, chest choice for every player, world resync.
+        /// 3 = save and load: player snapshots, world and player restore.
         /// </summary>
-        public const int Protocol = 2;
+        public const int Protocol = 3;
         public const int ChestChoiceProtocol = 2;
+        public const int SaveProtocol = 3;
 
         // The game's own packet ids end below 100 (ServerPackets 1-59, ClientPackets 1-34), so these never collide.
         public const int ToClientPacket = 9001;
@@ -333,6 +339,7 @@ namespace MuckAscendant.Core
                 case NetOp.PlayerFx: rate = 60f; burst = 120f; return;
                 case NetOp.ChestPick: rate = 4f; burst = 12f; return;
                 case NetOp.RequestCharm: rate = 2f; burst = 4f; return;
+                case NetOp.SnapshotChunk: rate = 40f; burst = 80f; return;
                 default: rate = 1f; burst = 4f; return;
             }
         }

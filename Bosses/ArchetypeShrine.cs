@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MuckAscendant.Core;
 using MuckAscendant.Systems;
+using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -134,6 +135,52 @@ namespace MuckAscendant.Bosses
                 Build(id, kind, position, yaw);
             });
             ModNet.PeerReady += Resync;
+            SaveHooks.PlayerRestored += client => Resync(client, ModNet.PeerProtocol(client));
+            SaveHooks.Register("archetypeShrines", CaptureSave, RestoreSave);
+        }
+
+        // Unused shrines that still stand. A shrine that was used is gone for good, as in the match that was saved.
+        private static JsonObject CaptureSave()
+        {
+            var shrines = new JsonArray();
+            if (ResourceManager.Instance != null)
+                foreach (PendingBuild shrine in sent)
+                {
+                    GameObject root;
+                    if (!ResourceManager.Instance.list.TryGetValue(shrine.Id, out root) || root == null) continue;
+                    ArchetypeShrine stone = root.GetComponentInChildren<ArchetypeShrine>();
+                    if (stone == null || stone.IsStarted()) continue;
+                    shrines.Add(new JsonObject()
+                        .Set("kind", shrine.Kind.ToString())
+                        .Set("kindId", (int)shrine.Kind)
+                        .Set("pos", SaveKeys.Vector(shrine.Position))
+                        .Set("yaw", SaveKeys.Round(shrine.Yaw)));
+                }
+            return new JsonObject().Set("shrines", shrines);
+        }
+
+        private static void RestoreSave(JsonObject data)
+        {
+            JsonArray shrines = data.Arr("shrines");
+            if (shrines == null) return;
+            foreach (JsonNode item in shrines.Items)
+            {
+                JsonObject shrine = item as JsonObject;
+                Vector3 position;
+                if (shrine == null || !SaveKeys.ReadVector(shrine.Arr("pos"), out position)) continue;
+                ArchetypeKind kind;
+                ArchetypeDef def = null;
+                try { def = Archetypes.Get((ArchetypeKind)Enum.Parse(typeof(ArchetypeKind), shrine.Str("kind", ""), false)); }
+                catch (ArgumentException) { }
+                if (def == null && Enum.IsDefined(typeof(ArchetypeKind), shrine.Int("kindId", -1)))
+                {
+                    kind = (ArchetypeKind)shrine.Int("kindId", -1);
+                    def = Archetypes.Get(kind);
+                }
+                if (def == null || !def.IsMiniBoss) continue;
+                placed.Add(position);
+                Broadcast(def, position, shrine.Float("yaw", 0f));
+            }
         }
 
         // Building is idempotent on every client, so resending the unused shrines can only fill a gap.

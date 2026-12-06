@@ -54,6 +54,10 @@ namespace MuckAscendant.Core
         public static ConfigEntry<bool> ShowCooldownHud, ShowFloatingText, ShowBanners;
         public static ConfigEntry<float> ParticleDensity, EffectVolume, ScreenShake;
 
+        // Saves
+        public static ConfigEntry<bool> AutoSaveOnNewDay;
+        public static ConfigEntry<int> MaxSaveSlots;
+        public static ConfigEntry<float> SnapshotTimeoutSeconds, RestoreGraceSeconds, SnapshotPushSeconds;
         // Debug
         public static ConfigEntry<bool> DebugToolsEnabled;
         public static ConfigEntry<KeyCode> DebugKey;
@@ -98,7 +102,7 @@ namespace MuckAscendant.Core
                 "Write item tables, recipes and spawn positions to BepInEx/LogOutput.log.");
 
             const string world = "2 - World Generation";
-            const string same = " [All] Every player in a lobby must use the same value, otherwise worlds differ.";
+            const string same = " [Host] The host's value is sent through the lobby and used by every player, so all players generate the same island.";
             BossShrineMultiplier = Bind(world, "BossShrineMultiplier", 3f, "Number of normal boss shrines (Big Chunk, Gronk, Chief)." + same, 1f, 20f);
             BattleShrineMultiplier = Bind(world, "BattleShrineMultiplier", 3f, "Number of three-mob battle shrines." + same, 1f, 20f);
             LootChestMultiplier = Bind(world, "LootChestMultiplier", 3f, "Number of loot chests. Coloured Guardian shrines are never changed." + same, 1f, 20f);
@@ -168,6 +172,13 @@ namespace MuckAscendant.Core
             ParticleDensity = Bind(look, "ParticleDensity", 1f, "Amount of particles used by this mod. Lower it on slow machines.", 0f, 2f);
             EffectVolume = Bind(look, "EffectVolume", 0.8f, "Volume of this mod's sound effects, on top of the game's volume.", 0f, 1f);
             ScreenShake = Bind(look, "ScreenShake", 1f, "Strength of screen shake caused by this mod (the game's own camera-shake option still applies).", 0f, 1f);
+
+            const string saves = "10 - Saves";
+            AutoSaveOnNewDay = Bind(saves, "AutoSaveOnNewDay", true, "[Host] Save automatically at the start of every day. Only for a match that already has a save slot (it was loaded, or saved once from the pause menu).");
+            MaxSaveSlots = Bind(saves, "MaxSlots", 20, "[Host] Most save slots kept in the Continue screen. A new world cannot be saved while all are used.", 1, 200);
+            SnapshotTimeoutSeconds = Bind(saves, "SnapshotTimeoutSeconds", 4f, "[Host] How long a save waits for the other players to send their state. A player who does not answer in time keeps their last known state.", 1f, 30f);
+            RestoreGraceSeconds = Bind(saves, "RestoreGraceSeconds", 3f, "[Host] Seconds without any damage after a saved world has been restored.", 0f, 30f);
+            SnapshotPushSeconds = Bind(saves, "SnapshotPushSeconds", 60f, "Seconds between the automatic player state updates every player sends to the host, so a player who leaves keeps their progress.", 15f, 600f);
 
             const string debug = "9 - Developer Tools";
             DebugToolsEnabled = Bind(debug, "Enabled", false,

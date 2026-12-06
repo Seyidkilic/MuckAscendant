@@ -28,10 +28,24 @@ two-phase raid boss and a choice of powerups at every loot chest, synchronized f
   legendary charms and the Astral Omni-Tool.
 - **Chest powerup choice:** every player who opens a loot chest picks one of three powerups.
 - **Progression scaling:** enemies and loot scale with elapsed days and the gear tier of the players.
+- **Saves and Continue:** the host saves the whole match from the pause menu, including every player's inventory,
+  powerups and position, buildings, storage, the ship, monsters and boss fights. **Continue** in the main menu
+  resumes it in a new lobby with the same friends.
 
 Recipes, boss abilities, balance numbers and every config entry are documented in
-[docs/MEGA_UPDATE_REPORT.md](docs/MEGA_UPDATE_REPORT.md). Release notes for 3.5.0 are in
-[docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
+[docs/MEGA_UPDATE_REPORT.md](docs/MEGA_UPDATE_REPORT.md). Release notes are in
+[docs/PATCH_NOTES_4.0.0.md](docs/PATCH_NOTES_4.0.0.md) and [docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
+
+## Saving and loading
+
+- **Save:** press Esc during a match and choose **Save Game** or **Save & Quit to Menu**. Only the host can save.
+  The match also saves itself at the start of every day once it has a save slot.
+- **Load:** choose **Continue** in the main menu, pick a save and press **Load**. A lobby opens showing
+  **Loaded Save: Day X**. Invite the same friends and press Start Game.
+- Players are recognized by their Steam account (or by name when friends share one). Anyone new starts fresh.
+- Saves are kept in `%USERPROFILE%\AppData\LocalLow\Dani\Muck\MuckAscendant\Saves\`, each with a backup of the
+  previous save. The file format is described in [docs/SAVE_FORMAT.md](docs/SAVE_FORMAT.md).
+- Saving needs every player on the same Muck Ascendant version. Players on an older version keep a fresh state.
 
 ## Installation
 
@@ -79,7 +93,8 @@ The result is `bin/Release/netstandard2.0/MuckAscendant.dll`.
 | `Items/` | Item registry, legendary tools, Phasium and Astral sets, gems, charms, models and icons |
 | `Bosses/` | Mini-boss archetypes, shrines, hazards, encounters and the Void Sovereign raid boss |
 | `Systems/` | Combat, weapon abilities, cooldowns, set bonuses, status effects, scaling, effects and debug tools |
-| `UI/` | HUD, boss bar, cooldown view, floating text and the powerup choice window |
+| `Systems/Save/` | Save files, world and player state, save transfer and the save and restore flow |
+| `UI/` | HUD, boss bar, cooldown view, floating text, the powerup choice window, Continue screen and save buttons |
 | `WorldGen/` | Astral Crystal ore and world structure generation |
 | `Assets/` | `ascendantbundle`, the Unity asset bundle embedded in the DLL |
 | `docs/` | Reference documentation and release notes |

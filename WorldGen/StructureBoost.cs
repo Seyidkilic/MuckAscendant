@@ -7,6 +7,57 @@ using UnityEngine;
 namespace MuckAscendant.WorldGen
 {
     /// <summary>
+    /// Structure multipliers the world of this match is generated with. Normally the local settings; in a lobby the
+    /// host publishes its own (or a loaded save's) values, so every player generates exactly the same island.
+    /// </summary>
+    public static class WorldGenSettings
+    {
+        private static bool overridden;
+        private static float boss, battle, chest;
+
+        public static float BossShrines { get { return overridden ? boss : ModConfig.BossShrineMultiplier.Value; } }
+        public static float BattleShrines { get { return overridden ? battle : ModConfig.BattleShrineMultiplier.Value; } }
+        public static float LootChests { get { return overridden ? chest : ModConfig.LootChestMultiplier.Value; } }
+
+        public static bool Overridden { get { return overridden; } }
+
+        public static void Init()
+        {
+            Session.Ended += Clear;
+        }
+
+        public static void Set(float bossShrines, float battleShrines, float lootChests)
+        {
+            overridden = true;
+            boss = Mathf.Clamp(bossShrines, 1f, 20f);
+            battle = Mathf.Clamp(battleShrines, 1f, 20f);
+            chest = Mathf.Clamp(lootChests, 1f, 20f);
+        }
+
+        public static void Clear() { overridden = false; }
+
+        /// <summary>"boss;battle;chest" with invariant numbers, as stored in lobby data.</summary>
+        public static string Encode(float bossShrines, float battleShrines, float lootChests)
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            return bossShrines.ToString("R", culture) + ";" + battleShrines.ToString("R", culture) + ";" + lootChests.ToString("R", culture);
+        }
+
+        public static bool TryDecode(string text, out float bossShrines, out float battleShrines, out float lootChests)
+        {
+            bossShrines = battleShrines = lootChests = 1f;
+            if (string.IsNullOrEmpty(text)) return false;
+            string[] parts = text.Split(';');
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            const System.Globalization.NumberStyles style = System.Globalization.NumberStyles.Float;
+            return parts.Length == 3
+                && float.TryParse(parts[0], style, culture, out bossShrines) && !float.IsNaN(bossShrines)
+                && float.TryParse(parts[1], style, culture, out battleShrines) && !float.IsNaN(battleShrines)
+                && float.TryParse(parts[2], style, culture, out lootChests) && !float.IsNaN(lootChests);
+        }
+    }
+
+    /// <summary>
     /// Raises the number of boss shrines, battle shrines and loot chests on the map. Any spawner that contains a
     /// coloured Guardian shrine is left completely alone (exactly one set of those is needed to finish the game).
     /// </summary>
@@ -28,6 +79,7 @@ namespace MuckAscendant.WorldGen
         {
             // Unity reuses instance ids between scenes, so stale entries could skip or double a generator.
             Session.Starting += () => { processed.Clear(); forestPasses.Clear(); };
+            WorldGenSettings.Init();
         }
 
         private static SpawnTree CreateSpawnTree()
@@ -50,9 +102,9 @@ namespace MuckAscendant.WorldGen
         {
             switch (category)
             {
-                case Category.Boss: return ModConfig.BossShrineMultiplier.Value;
-                case Category.Battle: return ModConfig.BattleShrineMultiplier.Value;
-                case Category.Chest: return ModConfig.LootChestMultiplier.Value;
+                case Category.Boss: return WorldGenSettings.BossShrines;
+                case Category.Battle: return WorldGenSettings.BattleShrines;
+                case Category.Chest: return WorldGenSettings.LootChests;
                 default: return 1f;
             }
         }

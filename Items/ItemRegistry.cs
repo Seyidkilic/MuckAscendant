@@ -17,6 +17,7 @@ namespace MuckAscendant.Items
         {
             public InventoryItem Item;
             public string TabAnchor;
+            public string Key;
         }
 
         private static readonly List<Entry> entries = new List<Entry>();
@@ -38,10 +39,42 @@ namespace MuckAscendant.Items
         }
 
         /// <summary>
-        /// Adds an item under the next free id. <paramref name="tabAnchor"/> is the vanilla item whose crafting tab the
-        /// recipe joins (null = not craftable at a station).
+        /// Stable save key of a custom item ("ascendant:..."), or null for a vanilla item. Save files refer to items by
+        /// this key, never by display name or id alone.
         /// </summary>
-        public static void Register(ItemManager manager, InventoryItem item, string tabAnchor)
+        public static string KeyOf(InventoryItem item)
+        {
+            foreach (Entry entry in entries)
+                if (ReferenceEquals(entry.Item, item)) return entry.Key;
+            return null;
+        }
+
+        /// <summary>Every custom item with its save key.</summary>
+        public static IEnumerable<KeyValuePair<string, InventoryItem>> Keyed()
+        {
+            foreach (Entry entry in entries)
+                if (entry.Item != null && entry.Key != null) yield return new KeyValuePair<string, InventoryItem>(entry.Key, entry.Item);
+        }
+
+        /// <summary>Lower-case letters, digits and underscores only.</summary>
+        public static string Slug(string name)
+        {
+            var builder = new System.Text.StringBuilder();
+            foreach (char c in (name ?? "").ToLowerInvariant())
+            {
+                if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) builder.Append(c);
+                else if (builder.Length > 0 && builder[builder.Length - 1] != '_') builder.Append('_');
+            }
+            return builder.ToString().Trim('_');
+        }
+
+        /// <summary>
+        /// Adds an item under the next free id. <paramref name="tabAnchor"/> is the vanilla item whose crafting tab the
+        /// recipe joins (null = not craftable at a station). <paramref name="key"/> is the item's save key; when omitted it
+        /// is made from the item's name at its first registration. An item that is renamed later must pass its old key
+        /// here, otherwise existing save files no longer find it.
+        /// </summary>
+        public static void Register(ItemManager manager, InventoryItem item, string tabAnchor, string key = null)
         {
             if (item == null) return;
             if (item.requirements == null) item.requirements = new InventoryItem.CraftRequirement[0];
@@ -52,7 +85,7 @@ namespace MuckAscendant.Items
             manager.allItems.Add(id, item);
 
             Entry known = entries.Find(e => ReferenceEquals(e.Item, item));
-            if (known == null) entries.Add(new Entry { Item = item, TabAnchor = tabAnchor });
+            if (known == null) entries.Add(new Entry { Item = item, TabAnchor = tabAnchor, Key = "ascendant:" + (key ?? Slug(item.name)) });
             else known.TabAnchor = tabAnchor;
             Log.Debug("Item registered: '" + item.name + "' id=" + id);
         }

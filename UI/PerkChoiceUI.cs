@@ -32,6 +32,9 @@ namespace MuckAscendant.UI
 
         public bool IsOpen { get { return open; } }
 
+        /// <summary>Heading of the open window, null while closed.</summary>
+        public string Heading { get { return open ? title : null; } }
+
         /// <summary>
         /// Opens the window. <paramref name="cancelled"/> runs if it closes without a choice (player object gone,
         /// <see cref="Cancel"/>). Returns false if another window is already open.

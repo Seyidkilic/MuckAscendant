@@ -6,6 +6,7 @@ using HarmonyLib;
 using MuckAscendant.Bosses;
 using MuckAscendant.Core;
 using MuckAscendant.Items;
+using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using MuckAscendant.WorldGen;
 using UnityEngine;
@@ -249,6 +250,12 @@ namespace MuckAscendant.Systems
             Button("Night", () => SetClock(Session.Day, 0.56f));
             Button("Starfall", AstralShower.Shower);
             Button("Reload config", ModConfig.Reload);
+            Button("Save round-trip", () =>
+            {
+                string result = SaveSession.RoundTrip();
+                Log.Info(result);
+                Say(result);
+            });
             GUILayout.EndHorizontal();
             GUILayout.Label("Close: " + ModConfig.DebugKey.Value + " or Esc.  Time changes are only seen by the host.", label);
             GUILayout.EndArea();

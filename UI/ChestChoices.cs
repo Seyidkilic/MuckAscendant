@@ -160,6 +160,48 @@ namespace MuckAscendant.UI
             return true;
         }
 
+        /// <summary>
+        /// Host: chest choices a player has not answered yet (saved with the player, so a save never swallows a chest).
+        /// For the host itself this is its own open chest window.
+        /// </summary>
+        public static int OwedTo(int client)
+        {
+            int count = 0;
+            foreach (Offer pending in offers.Values) if (pending.Client == client) count++;
+            if (LocalClient.instance != null && client == LocalClient.instance.myId && PerkChoiceUI.Instance != null
+                && PerkChoiceUI.Instance.Heading == Title) count++;
+            return count;
+        }
+
+        /// <summary>
+        /// Host: offers chest choices that were still open when the match was saved. The cards are rolled again from
+        /// every common powerup; the chosen one drops at <paramref name="position"/>. Returns how many were offered.
+        /// </summary>
+        public static int OfferFresh(int client, int count, Vector3 position)
+        {
+            int offered = 0;
+            for (int i = 0; i < count && i < MaxOpenPerPlayer; i++)
+            {
+                List<Powerup> cards = RandomOptions(Cards, null);
+                if (cards.Count == 0) break;
+                bool shown;
+                if (LocalClient.instance != null && client == LocalClient.instance.myId)
+                {
+                    // The host has one window; anything beyond it drops one of the rolled cards right away.
+                    Vector3 at = position;
+                    shown = PerkChoiceUI.Instance != null && PerkChoiceUI.Instance.Show(Title, cards, p => PerkChoiceUI.DropPowerup(p.id, at));
+                    if (!shown) PerkChoiceUI.DropPowerup(cards[UnityEngine.Random.Range(0, cards.Count)].id, position);
+                }
+                else
+                {
+                    shown = OfferTo(client, cards, position);
+                    if (!shown) PerkChoiceUI.DropPowerup(cards[UnityEngine.Random.Range(0, cards.Count)].id, position);
+                }
+                offered++;
+            }
+            return offered;
+        }
+
         private static void ReceivePick(int sender, Packet packet)
         {
             int id = NetRead.Int(packet, 1, int.MaxValue, "offer");

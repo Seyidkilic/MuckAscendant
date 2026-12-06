@@ -45,6 +45,17 @@ namespace MuckAscendant.Systems
             readyAt = Time.time + duration;
         }
 
+        /// <summary>Length of the last start, in seconds.</summary>
+        public float Duration { get { return duration; } }
+
+        /// <summary>Puts a saved timer back: <paramref name="left"/> seconds of a <paramref name="total"/> second wait.</summary>
+        public void Restore(float left, float total)
+        {
+            if (float.IsNaN(left) || float.IsNaN(total) || float.IsInfinity(left) || float.IsInfinity(total)) return;
+            duration = Mathf.Clamp(total, 0.01f, 3600f);
+            readyAt = Time.time + Mathf.Clamp(left, 0f, duration);
+        }
+
         public void Reduce(float seconds) { if (seconds > 0f && !float.IsNaN(seconds)) readyAt -= seconds; }
 
         public void Reset()
@@ -63,6 +74,9 @@ namespace MuckAscendant.Systems
         public static readonly Cooldown Phoenix = new Cooldown("Phoenix Ember", "", new Color(1f, 0.55f, 0.15f));
 
         private static readonly List<Cooldown> all = new List<Cooldown> { Cleaver, Scepter, Eclipse, Aegis, Phoenix };
+
+        /// <summary>Every timer, in a fixed order (saves store them by <see cref="Cooldown.Name"/>).</summary>
+        public static IList<Cooldown> All { get { return all.AsReadOnly(); } }
 
         public static void Init()
         {

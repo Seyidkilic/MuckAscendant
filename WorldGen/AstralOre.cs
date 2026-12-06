@@ -4,6 +4,7 @@ using HarmonyLib;
 using MuckAscendant.Core;
 using MuckAscendant.Items;
 using MuckAscendant.Systems;
+using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -48,6 +49,46 @@ namespace MuckAscendant.WorldGen
                 else AstralShower.Begin(id, hp, position, delay);
             });
             ModNet.PeerReady += Resync;
+            SaveHooks.PlayerRestored += client => Resync(client, ModNet.PeerProtocol(client));
+            SaveHooks.Register("astralOre", CaptureSave, RestoreSave);
+        }
+
+        private static JsonObject CaptureSave()
+        {
+            var nodes = new JsonArray();
+            ResourceManager resources = ResourceManager.Instance;
+            if (resources != null)
+                foreach (KeyValuePair<int, Vector3> node in landed)
+                {
+                    GameObject standing;
+                    if (!resources.list.TryGetValue(node.Key, out standing) || standing == null) continue;
+                    Hitable hitable = standing.GetComponent<Hitable>();
+                    if (hitable == null || hitable.hp <= 0) continue;
+                    nodes.Add(new JsonObject().Set("id", node.Key).Set("hp", hitable.hp).Set("maxHp", hitable.maxHp).Set("pos", SaveKeys.Vector(node.Value)));
+                }
+            return new JsonObject().Set("nextId", nextId).Set("nodes", nodes);
+        }
+
+        private static void RestoreSave(JsonObject data)
+        {
+            nextId = Mathf.Clamp(data.Int("nextId", FirstId), FirstId, MaxId);
+            JsonArray nodes = data.Arr("nodes");
+            if (nodes == null || ResourceManager.Instance == null) return;
+            foreach (JsonNode item in nodes.Items)
+            {
+                JsonObject node = item as JsonObject;
+                Vector3 position;
+                if (node == null || !SaveKeys.ReadVector(node.Arr("pos"), out position)) continue;
+                int id = node.Int("id", -1), hp = node.Int("hp", 0), maxHp = node.Int("maxHp", hp);
+                if (id < FirstId || id >= MaxId || hp <= 0) continue;
+                Build(id, hp, position);
+                GameObject built;
+                if (!ResourceManager.Instance.list.TryGetValue(id, out built) || built == null) continue;
+                Hitable hitable = built.GetComponent<Hitable>();
+                if (hitable != null) hitable.maxHp = Mathf.Max(hp, maxHp);
+                landed[id] = position;
+                if (id >= nextId) nextId = id + 1;
+            }
         }
 
         /// <summary>Host only.</summary>
@@ -213,6 +254,7 @@ namespace MuckAscendant.WorldGen
                 lastDay = 0;
             };
             Session.Ended += falling.Clear;
+            SaveHooks.Register("astralShower", () => new JsonObject().Set("lastDay", lastDay), data => lastDay = Mathf.Max(0, data.Int("lastDay", 0)));
         }
 
         public static void Begin(int id, int hp, Vector3 target, float delay)
@@ -224,7 +266,7 @@ namespace MuckAscendant.WorldGen
         private void Update()
         {
             if (falling.Count > 0) Animate();
-            if (!Session.IsHost || !Session.InGame || GameManager.gameSettings.gameMode != GameSettings.GameMode.Survival) return;
+            if (!Session.IsHost || !Session.InGame || SaveSession.Restoring || GameManager.gameSettings.gameMode != GameSettings.GameMode.Survival) return;
             int day = Session.Day;
             if (day <= lastDay) return;
             lastDay = day;
