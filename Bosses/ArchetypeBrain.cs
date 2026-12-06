@@ -36,6 +36,7 @@ namespace MuckAscendant.Bosses
                 case ArchetypeKind.ShadowAssassin: brain = elite.gameObject.AddComponent<ShadowBrain>(); break;
                 case ArchetypeKind.AncientColossus: brain = elite.gameObject.AddComponent<ColossusBrain>(); break;
                 case ArchetypeKind.VoidSovereign: brain = elite.gameObject.AddComponent<SovereignBrain>(); break;
+                case ArchetypeKind.EnderBob: brain = elite.gameObject.AddComponent<EnderBobBrain>(); break;
                 default: return;
             }
             brain.Elite = elite;

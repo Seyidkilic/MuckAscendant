@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace MuckAscendant.Systems
 {
-    /// <summary>Right-click abilities of the legendary weapons and the two consumables, and the Scepter's ranged attack.</summary>
+    /// <summary>Right-click abilities of the legendary weapons and the consumables, and the Scepter's ranged attack.</summary>
     public sealed class WeaponAbilities : MonoBehaviour
     {
         private const float DashDistance = 16f, DashSeconds = 0.2f, DashRadius = 3.2f, DashDamage = 330f;
@@ -41,6 +41,7 @@ namespace MuckAscendant.Systems
                 if (Holds(AstralContent.Cleaver)) return Cooldowns.Cleaver;
                 if (Holds(AstralContent.Scepter)) return Cooldowns.Scepter;
                 if (Holds(AstralContent.EclipseBlade)) return Cooldowns.Eclipse;
+                if (Holds(EnderContent.Wyrmfang)) return Cooldowns.Wyrmfang;
                 return null;
             }
         }
@@ -64,6 +65,7 @@ namespace MuckAscendant.Systems
         {
             if (Holds(AstralContent.VoidHeart)) return ConsumeHeart();
             if (Holds(AstralContent.VoidSigil)) return UseSigil();
+            if (Holds(EnderContent.AbyssalHorn)) return UseHorn();
 
             Cooldown cooldown = HeldCooldown;
             if (cooldown == null) return false;
@@ -80,6 +82,13 @@ namespace MuckAscendant.Systems
                 seconds = ModConfig.CleaverCooldown.Value;
                 PlayerFx.Play(PlayerFxKind.Wave, PlayerMovement.Instance.transform.position + camera.forward * 2f, camera.forward);
                 Vfx.Shake(camera.position, 10f, 0.25f);
+            }
+            else if (cooldown == Cooldowns.Wyrmfang)
+            {
+                seconds = ModConfig.WyrmfangCooldown.Value;
+                Vector3 origin = PlayerMovement.Instance.transform.position + camera.forward * 2f;
+                for (int i = -1; i <= 1; i++) PlayerFx.Play(PlayerFxKind.Wave, origin, Quaternion.AngleAxis(i * 18f, Vector3.up) * camera.forward);
+                Vfx.Shake(camera.position, 10f, 0.3f);
             }
             else if (cooldown == Cooldowns.Scepter)
             {
@@ -213,6 +222,25 @@ namespace MuckAscendant.Systems
             // The host gives the sigil back if the boss cannot appear here.
             if (!TakeOne(AstralContent.VoidSigil)) return false;
             ModNet.Request(NetOp.RequestSummon, p => p.Write(PlayerMovement.Instance.transform.position));
+            return true;
+        }
+
+        private static bool UseHorn()
+        {
+            if (EnderBob.Active)
+            {
+                FloatingText.Show(Combat.InFrontOfPlayer(), "ALREADY HERE", Cooldowns.Wyrmfang.Accent);
+                return false;
+            }
+            if (!Systems.PostGame.EndlessMode.Active)
+            {
+                FloatingText.Show(Combat.InFrontOfPlayer(), "ENDLESS MODE ONLY", Cooldowns.Wyrmfang.Accent);
+                return false;
+            }
+            // The host gives the horn back if Ender Bob cannot come right now.
+            if (!TakeOne(EnderContent.AbyssalHorn)) return false;
+            Sfx.PlayFlat(Sfx.Titan, 0.7f, 1.3f);
+            ModNet.Request(NetOp.RequestEnderBob, p => p.Write(PlayerMovement.Instance.transform.position));
             return true;
         }
 

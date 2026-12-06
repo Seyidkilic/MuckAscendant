@@ -72,8 +72,9 @@ namespace MuckAscendant.Systems
         public static readonly Cooldown Eclipse = new Cooldown("Rift Dash", "RMB", new Color(1f, 0.36f, 0.68f));
         public static readonly Cooldown Aegis = new Cooldown("Astral Aegis", "", new Color(0.70f, 0.75f, 1f));
         public static readonly Cooldown Phoenix = new Cooldown("Phoenix Ember", "", new Color(1f, 0.55f, 0.15f));
+        public static readonly Cooldown Wyrmfang = new Cooldown("Tidebreaker", "RMB", new Color(0.36f, 0.95f, 0.85f));
 
-        private static readonly List<Cooldown> all = new List<Cooldown> { Cleaver, Scepter, Eclipse, Aegis, Phoenix };
+        private static readonly List<Cooldown> all = new List<Cooldown> { Cleaver, Scepter, Eclipse, Aegis, Phoenix, Wyrmfang };
 
         /// <summary>Every timer, in a fixed order (saves store them by <see cref="Cooldown.Name"/>).</summary>
         public static IList<Cooldown> All { get { return all.AsReadOnly(); } }

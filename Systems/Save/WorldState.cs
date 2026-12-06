@@ -378,6 +378,9 @@ namespace MuckAscendant.Systems.Save
         {
             spawn = default(MobSpawn);
             if (mob == null || mob.hitable == null || mob.hitable.hp <= 0 || mob.CompareTag("DontCount")) return false;
+            // Bob (at sea or as Ender Bob) flies around the ship on its own schedule; a fight in progress is saved by
+            // the post-game as "comes back at nightfall" instead of as a monster.
+            if (mob is BobMob) return false;
             return spawns.TryGetValue(mob.GetId(), out spawn);
         }
 

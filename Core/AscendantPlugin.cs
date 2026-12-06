@@ -3,6 +3,7 @@ using HarmonyLib;
 using MuckAscendant.Bosses;
 using MuckAscendant.Items;
 using MuckAscendant.Systems;
+using MuckAscendant.Systems.PostGame;
 using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using MuckAscendant.WorldGen;
@@ -39,6 +40,7 @@ namespace MuckAscendant.Core
             ItemRegistry.AddModule("Legendary tool recipes", LegendaryTools.RegisterRecipes);
             ItemRegistry.AddModule("Phasium", PhasiumSet.Register);
             ItemRegistry.AddModule("Astral tier", AstralContent.Register);
+            ItemRegistry.AddModule("Post-game", EnderContent.Register);
 
             StructureBoost.Init();
             ArmorSlotFix.Init();
@@ -59,6 +61,9 @@ namespace MuckAscendant.Core
             SaveTransfer.Init();
             WorldState.Init();
             SaveSession.Init();
+            EndlessMode.Init();
+            Voyage.Init();
+            EnderBob.Init();
 
             CreateSystems();
             PatchRunner.Apply(new Harmony(Guid));
@@ -86,6 +91,10 @@ namespace MuckAscendant.Core
             host.AddComponent<SaveSession>();
             host.AddComponent<SaveMenu>();
             host.AddComponent<RestoreOverlay>();
+            host.AddComponent<ChoiceWindow>();
+            host.AddComponent<EndlessMode>();
+            host.AddComponent<Voyage>();
+            host.AddComponent<EnderBob>();
         }
     }
 }

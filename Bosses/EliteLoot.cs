@@ -35,6 +35,8 @@ namespace MuckAscendant.Bosses
             if (elite == null || elite.Def == null) return;
             ArchetypeDef def = elite.Def;
             Vector3 position = elite.transform.position;
+            // Ender Bob dies in the air or over the sea: its hoard lands on the shore next to the ship.
+            if (def.Kind == ArchetypeKind.EnderBob) position = EnderHoardSpot(position);
             Vector3 shore;
             if (position.y < GameRefs.WaterLevel + 0.5f && GameRefs.TryFindSpawnPoint(position, 0f, 60f, out shore)) position = shore;
             InventoryItem gem = def.Gem != null ? def.Gem() : null;
@@ -50,6 +52,11 @@ namespace MuckAscendant.Bosses
             if (def.Kind == ArchetypeKind.VoidSovereign)
             {
                 DropRaidRewards(position);
+                return;
+            }
+            if (def.Kind == ArchetypeKind.EnderBob)
+            {
+                DropEnderRewards(position);
                 return;
             }
             if (!def.IsMiniBoss) return;
@@ -80,6 +87,34 @@ namespace MuckAscendant.Bosses
             Drop(AstralContent.AstralCrystal, Random.Range(10, 21), position);
             Drop(AstralContent.VoidiumShard, Random.Range(8, 15), position);
             ServerSend.SendChatMessage(-1, "", "<color=#d68bff>The Void Sovereign has been slain! <color=#ffd24a>Its blade and hearts lie on the ground.");
+        }
+
+        private static Vector3 EnderHoardSpot(Vector3 fallback)
+        {
+            Boat boat = Boat.Instance;
+            Vector3 spot;
+            if (boat != null && GameRefs.TryFindSpawnPoint(boat.transform.position, 6f, 40f, out spot)) return spot;
+            PlayerManager player = GameRefs.RandomLivingPlayer();
+            return player != null ? player.transform.position : fallback;
+        }
+
+        /// <summary>
+        /// Ender Bob's hoard: Ender Scales for every player who was alive for the kill, the Wyrmfang (always the first
+        /// time, then by chance), a Void Heart and end-game materials.
+        /// </summary>
+        private static void DropEnderRewards(Vector3 position)
+        {
+            int players = Mathf.Clamp(GameRefs.LivingPlayers(), 1, 8);
+            for (int i = 0; i < players; i++) Drop(EnderContent.EnderScale, Random.Range(6, 11), position);
+            bool fang = Systems.PostGame.EndlessMode.EnderBobSlain == 0 || Random.value < 0.35f;
+            if (fang) Drop(EnderContent.Wyrmfang, 1, position);
+            Drop(AstralContent.VoidHeart, 1, position);
+            Drop(AstralContent.AstralCrystal, Random.Range(12, 21), position);
+            Drop(AstralContent.VoidiumShard, Random.Range(10, 17), position);
+            Powerup charm = Random.value < 0.25f ? CharmRegistry.Random() : null;
+            if (charm != null) PerkChoiceUI.DropPowerup(charm.id, position + Vector3.up * 1.5f);
+            ServerSend.SendChatMessage(-1, "", "<color=#1fb8a8>Ender Bob has been slain! <color=#ffd24a>Its hoard lies on the shore by the ship"
+                + (fang ? ", the Wyrmfang among it" : "") + (charm != null ? ", with " + charm.name : "") + ".");
         }
 
         /// <summary>Drops a stack next to a point, visible for everyone.</summary>

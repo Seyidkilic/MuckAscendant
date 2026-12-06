@@ -118,6 +118,8 @@ namespace MuckAscendant.Systems.Save
             info.Day = meta.Int("day", 0);
             info.Difficulty = meta.Str("difficulty", "");
             info.Mode = meta.Str("mode", "");
+            int ascension = meta.Int("ascension", 0);
+            if (ascension > 0) info.Mode = (info.Mode.Length > 0 ? info.Mode + ", " : "") + "Ascension " + PostGame.EndlessMode.Numeral(ascension);
             DateTime saved;
             if (DateTime.TryParse(meta.Str("savedUtc", ""), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out saved)) info.SavedUtc = saved;
             var names = new List<string>();

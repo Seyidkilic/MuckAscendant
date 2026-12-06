@@ -41,7 +41,7 @@ namespace MuckAscendant.UI
         /// </summary>
         public bool Show(string heading, List<Powerup> options, Action<Powerup> chosen, Action cancelled = null)
         {
-            if (open || options == null || options.Count == 0) return false;
+            if (open || options == null || options.Count == 0 || ChoiceWindow.Instance != null && ChoiceWindow.Instance.IsOpen) return false;
             choices.Clear();
             for (int i = 0; i < options.Count && i < buttons.Length; i++) choices.Add(options[i]);
             title = heading;

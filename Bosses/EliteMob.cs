@@ -84,7 +84,17 @@ namespace MuckAscendant.Bosses
         public void SetSpeed(float factor)
         {
             speed = factor;
-            Mob.SetSpeed(Def.Speed * speed * Mathf.Sqrt(haste / Def.AnimationSpeed));
+            // Flying monsters (Bob) move without a navigation agent.
+            if (Mob.agent != null) Mob.SetSpeed(Def.Speed * speed * Mathf.Sqrt(haste / Def.AnimationSpeed));
+        }
+
+        /// <summary>True while the boss cannot be hurt (raid boss intro and transition, Ender Bob between phases).</summary>
+        public static bool IsImmune(EliteMob elite)
+        {
+            if (elite == null || elite.Def == null) return false;
+            if (elite.Def.Kind == ArchetypeKind.VoidSovereign) return RaidBoss.Immune;
+            if (elite.Def.Kind == ArchetypeKind.EnderBob) return EnderBob.Immune;
+            return false;
         }
 
         // Attack animations, and everything the game times by them, run faster.
@@ -161,6 +171,7 @@ namespace MuckAscendant.Bosses
             if (!LocalClient.serverOwner) return;
             EliteLoot.DropFor(this);
             if (Def.Kind == ArchetypeKind.VoidSovereign) RaidBoss.SetState(RaidState.Fallen, Mob.GetId(), transform.position);
+            if (Def.Kind == ArchetypeKind.EnderBob) EnderBob.OnSlain(Mob.GetId(), transform.position);
         }
 
         // Runs in the attacking player's own game, before the damage is sent to the host.
@@ -175,7 +186,7 @@ namespace MuckAscendant.Bosses
                     if (damage <= 0 || live.Count == 0 || __instance == null || __instance.mob == null) return;
                     EliteMob elite = Find(__instance.mob.GetId());
                     if (elite == null || elite.Def == null) return;
-                    if (elite.Def.Kind == ArchetypeKind.VoidSovereign && RaidBoss.Immune)
+                    if (IsImmune(elite))
                     {
                         damage = 0;
                         elite.Say("IMMUNE", Color.white);

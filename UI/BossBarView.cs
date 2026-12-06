@@ -8,13 +8,15 @@ using UnityEngine.UI;
 namespace MuckAscendant.UI
 {
     /// <summary>
-    /// Wide health bar of the raid boss at the top of the screen: name and phase, a pale trail showing recent damage, a
-    /// marker at the enrage threshold and a pulse while the boss cannot be hurt. Replaces the game's own boss bar.
+    /// Wide health bar of the raid bosses (Void Sovereign, Ender Bob) at the top of the screen: name and phase, a pale
+    /// trail showing recent damage, a marker at the next phase threshold and a pulse while the boss cannot be hurt.
+    /// Replaces the game's own boss bar.
     /// </summary>
     public sealed class BossBarView : MonoBehaviour
     {
         private const float Width = 860f, Height = 30f;
         private static readonly Color calm = new Color(0.62f, 0.22f, 1f), angry = new Color(1f, 0.16f, 0.36f), shielded = new Color(0.65f, 0.68f, 0.78f);
+        private static readonly Color abyss = new Color(0.10f, 0.78f, 0.72f);
 
         private CanvasGroup group;
         private RectTransform fill, trail, marker;
@@ -22,7 +24,8 @@ namespace MuckAscendant.UI
         private TextMeshProUGUI title, phase, numbers;
         private CanvasGroup vanilla;
         private float trailValue = 1f, shownHp = -1f;
-        private RaidState shownState = RaidState.None;
+        private int shownState = -1;
+        private EliteMob shownBoss;
 
         public void Build(HudCanvas hud)
         {
@@ -69,21 +72,24 @@ namespace MuckAscendant.UI
             rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
+        private static bool EnderShown { get { return RaidBoss.Current == null && EnderBob.Current != null; } }
+
         private void Update()
         {
-            EliteMob boss = RaidBoss.Current;
+            EliteMob boss = RaidBoss.Current ?? EnderBob.Current;
             bool visible = boss != null && boss.Hitable != null;
             group.alpha = Mathf.MoveTowards(group.alpha, visible ? 1f : 0f, Time.unscaledDeltaTime * 2f);
             HideVanilla(visible);
             if (!visible)
             {
-                shownState = RaidState.None;
+                shownState = -1;
+                shownBoss = null;
                 shownHp = -1f;
                 return;
             }
 
-            RaidState state = RaidBoss.State;
-            if (state != shownState) ShowState(state);
+            int state = EnderShown ? 100 + (int)EnderBob.State : (int)RaidBoss.State;
+            if (state != shownState || boss != shownBoss) ShowState(boss, state);
 
             float value = Mathf.Clamp01(boss.Hitable.hp / (float)Mathf.Max(1, boss.Hitable.maxHp));
             SetSpan(fill, value);
@@ -94,24 +100,42 @@ namespace MuckAscendant.UI
                 shownHp = boss.Hitable.hp;
                 numbers.text = boss.Hitable.hp.ToString("N0", CultureInfo.InvariantCulture) + " / " + boss.Hitable.maxHp.ToString("N0", CultureInfo.InvariantCulture);
             }
-            if (RaidBoss.Immune) fillImage.color = Color.Lerp(shielded * 0.7f, shielded, 0.5f + 0.5f * Mathf.Sin(Time.time * 9f));
+            if (EliteMob.IsImmune(boss)) fillImage.color = Color.Lerp(shielded * 0.7f, shielded, 0.5f + 0.5f * Mathf.Sin(Time.time * 9f));
         }
 
-        private void ShowState(RaidState state)
+        private void ShowState(EliteMob boss, int state)
         {
-            if (shownState == RaidState.None) trailValue = 1f;
+            if (shownState < 0 || boss != shownBoss) trailValue = 1f;
             shownState = state;
-            bool enraged = state == RaidState.Enraged;
-            Color color = enraged ? angry : calm;
-            title.text = RaidBoss.Current.Def.Name.ToUpperInvariant();
+            shownBoss = boss;
+            bool enraged;
+            Color color;
+            float threshold;
+            if (EnderShown)
+            {
+                EnderBobState ender = EnderBob.State;
+                enraged = ender == EnderBobState.Enraged;
+                color = enraged ? angry : ender == EnderBobState.Abyss ? Color.Lerp(abyss, calm, 0.45f) : abyss;
+                threshold = EnderBob.NextThreshold;
+                phase.text = ender == EnderBobState.Shift ? "IMMUNE - THE TIDE TURNS" : enraged ? "PHASE 3 - ENRAGED"
+                    : ender == EnderBobState.Abyss ? "PHASE 2 - THE ABYSS" : ender == EnderBobState.Intro ? "AWAKENING" : "PHASE 1";
+            }
+            else
+            {
+                RaidState raid = RaidBoss.State;
+                enraged = raid == RaidState.Enraged;
+                color = enraged ? angry : calm;
+                threshold = enraged ? -1f : ModConfig.RaidBossEnrageThreshold.Value;
+                phase.text = raid == RaidState.Transition ? "IMMUNE - GET AWAY!" : enraged ? "ENRAGED" : raid == RaidState.Intro ? "AWAKENING" : "PHASE 1";
+            }
+            title.text = boss.Def.Name.ToUpperInvariant();
             title.color = Color.Lerp(color, Color.white, 0.55f);
             frame.color = Color.Lerp(color, Color.black, 0.25f);
             fillImage.color = color;
             phase.color = Color.Lerp(color, Color.white, 0.5f);
-            phase.text = state == RaidState.Transition ? "IMMUNE - GET AWAY!" : enraged ? "ENRAGED" : state == RaidState.Intro ? "AWAKENING" : "PHASE 1";
 
-            float threshold = ModConfig.RaidBossEnrageThreshold.Value;
-            marker.gameObject.SetActive(!enraged);
+            marker.gameObject.SetActive(threshold > 0f);
+            if (threshold <= 0f) return;
             marker.anchorMin = new Vector2(threshold, 0f);
             marker.anchorMax = new Vector2(threshold, 1f);
             marker.offsetMin = new Vector2(-1.5f, -6f);

@@ -7,7 +7,8 @@ namespace MuckAscendant.Systems.Save
     /// <summary>
     /// Lets the mod's own systems (raid boss, encounters, astral ore, archetype shrines...) keep their state in a save.
     /// Each system owns one named section of the "ascendant" object. Sections of systems that no longer exist are kept
-    /// in the file untouched, so a later version can read them again.
+    /// in the file untouched, so a later version can read them again. Larger features that span the whole match (the
+    /// post-game) own a section of the "extensions" object instead, with the same rules.
     /// </summary>
     public static class SaveHooks
     {
@@ -19,6 +20,7 @@ namespace MuckAscendant.Systems.Save
         }
 
         private static readonly List<Section> sections = new List<Section>();
+        private static readonly List<Section> extensions = new List<Section>();
 
         /// <summary>Host, after restored monsters exist: saved monster id to current monster id.</summary>
         public static event Action<Dictionary<int, int>> MobsRestored;
@@ -50,12 +52,31 @@ namespace MuckAscendant.Systems.Save
             sections.Add(new Section { Name = name, Capture = capture, Restore = restore });
         }
 
-        public static JsonObject CaptureAll(JsonObject previous)
+        /// <summary>
+        /// Registers a section of the "extensions" object. Same contract as <see cref="Register"/>: capture runs on the host
+        /// when saving, restore once the saved world is back in place (right after the "ascendant" sections).
+        /// </summary>
+        public static void RegisterExtension(string name, Func<JsonObject> capture, Action<JsonObject> restore)
+        {
+            if (string.IsNullOrEmpty(name) || capture == null || restore == null) return;
+            extensions.RemoveAll(s => s.Name == name);
+            extensions.Add(new Section { Name = name, Capture = capture, Restore = restore });
+        }
+
+        public static JsonObject CaptureAll(JsonObject previous) { return Capture(sections, previous); }
+
+        public static void RestoreAll(JsonObject saved) { Restore(sections, saved); }
+
+        public static JsonObject CaptureExtensions(JsonObject previous) { return Capture(extensions, previous); }
+
+        public static void RestoreExtensions(JsonObject saved) { Restore(extensions, saved); }
+
+        private static JsonObject Capture(List<Section> list, JsonObject previous)
         {
             var result = new JsonObject();
             if (previous != null)
                 foreach (KeyValuePair<string, JsonNode> entry in previous.Entries) result.Set(entry.Key, entry.Value);
-            foreach (Section section in sections)
+            foreach (Section section in list)
             {
                 JsonObject data = null;
                 if (Log.Guard("Saving " + section.Name, () => data = section.Capture()) && data != null) result.Set(section.Name, data);
@@ -63,10 +84,10 @@ namespace MuckAscendant.Systems.Save
             return result;
         }
 
-        public static void RestoreAll(JsonObject saved)
+        private static void Restore(List<Section> list, JsonObject saved)
         {
             if (saved == null) return;
-            foreach (Section section in sections)
+            foreach (Section section in list)
             {
                 JsonObject data = saved.Obj(section.Name);
                 if (data != null) Log.Guard("Restoring " + section.Name, () => section.Restore(data));

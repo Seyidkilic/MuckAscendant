@@ -228,24 +228,24 @@ namespace MuckAscendant.Bosses
             }
         }
 
-        // Players stop hitting while the boss is immune, but a hit sent just before their game learned about the new state
-        // still reaches the host. The host's state decides, so the boss is never hurt during its intro or transition.
+        // Players stop hitting while a boss is immune, but a hit sent just before their game learned about the new state
+        // still reaches the host. The host's state decides, so the Void Sovereign is never hurt during its intro or
+        // transition, and Ender Bob never between its phases.
         [HarmonyPatch(typeof(ServerHandle), "PlayerDamageMob")]
         private static class HostImmunityPatch
         {
             private static bool Prefix(Packet packet)
             {
-                if (!Immune || packet == null || GameRefs.PacketReadPos == null) return true;
+                if (!Immune && !EnderBob.Immune || packet == null || GameRefs.PacketReadPos == null) return true;
                 int start = GameRefs.PacketReadPos(packet);
                 try
                 {
                     if (!NetRead.Has(packet, 4)) return true;
-                    EliteMob boss = EliteMob.Find(packet.ReadInt());
-                    return boss == null || boss.Def == null || boss.Def.Kind != ArchetypeKind.VoidSovereign;
+                    return !EliteMob.IsImmune(EliteMob.Find(packet.ReadInt()));
                 }
                 catch (System.Exception e)
                 {
-                    Log.PatchFailed("ServerHandle.PlayerDamageMob (raid immunity)", e);
+                    Log.PatchFailed("ServerHandle.PlayerDamageMob (boss immunity)", e);
                     return true;
                 }
                 finally { GameRefs.PacketReadPos(packet) = start; }

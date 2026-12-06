@@ -81,7 +81,8 @@ namespace MuckAscendant.Bosses
 
         private static void OnNight(int day)
         {
-            if (day < ModConfig.NightSpawnStartDay.Value || Random.value >= ModConfig.NightSpawnChance.Value) return;
+            float chance = Mathf.Min(Mathf.Max(ModConfig.NightSpawnChance.Value, 0.75f), ModConfig.NightSpawnChance.Value + Systems.PostGame.EndlessMode.NightSpawnBonus);
+            if (day < ModConfig.NightSpawnStartDay.Value || Random.value >= chance) return;
             ArchetypeDef def = Archetypes.RandomMiniBoss();
             if (!SpawnNearPlayer(def)) return;
             ServerSend.SendChatMessage(-1, "", def.ColoredName + " <color=orange>walks the night...");

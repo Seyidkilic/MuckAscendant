@@ -48,7 +48,7 @@ namespace MuckAscendant.Core
         public static ConfigEntry<float> AbilityCooldownMultiplier, AbilityDamageMultiplier;
         public static ConfigEntry<float> CleaverCooldown, ScepterCooldown, EclipseCooldown;
         public static ConfigEntry<float> AegisCooldown, AegisShield, AegisNovaDamage, SurgeLifesteal, SurgeSpeed, SurgeDuration;
-        public static ConfigEntry<float> PhoenixCooldown;
+        public static ConfigEntry<float> PhoenixCooldown, WyrmfangCooldown;
 
         // Presentation
         public static ConfigEntry<bool> ShowCooldownHud, ShowFloatingText, ShowBanners;
@@ -58,6 +58,17 @@ namespace MuckAscendant.Core
         public static ConfigEntry<bool> AutoSaveOnNewDay;
         public static ConfigEntry<int> MaxSaveSlots;
         public static ConfigEntry<float> SnapshotTimeoutSeconds, RestoreGraceSeconds, SnapshotPushSeconds;
+
+        // Post-game
+        public static ConfigEntry<bool> PostGameEnabled;
+        public static ConfigEntry<int> MaxAscension;
+        public static ConfigEntry<float> AscensionHealth, AscensionDamage, AscensionLoot, AscensionNightSpawn;
+        public static ConfigEntry<float> ReturnSeconds, DecisionDelaySeconds;
+
+        // Ender Bob
+        public static ConfigEntry<bool> EnderBobNaturalSpawn;
+        public static ConfigEntry<int> EnderBobFirstDelayDays, EnderBobIntervalDays, EnderBobMaxMinions;
+        public static ConfigEntry<float> EnderBobHpMultiplier, EnderBobDamageMultiplier, EnderBobScale, EnderBobEnrageSpeed;
         // Debug
         public static ConfigEntry<bool> DebugToolsEnabled;
         public static ConfigEntry<KeyCode> DebugKey;
@@ -164,6 +175,7 @@ namespace MuckAscendant.Core
             SurgeSpeed = Bind(gear, "AstralSurgeSpeed", 0.3f, "Astral set bonus: extra movement speed after a critical hit.", 0f, 2f);
             SurgeDuration = Bind(gear, "AstralSurgeDuration", 3f, "Astral set bonus: seconds the speed surge lasts.", 0f, 60f);
             PhoenixCooldown = Bind(gear, "PhoenixEmberCooldown", 180f, "Seconds before the Phoenix Ember charm can save you again (each extra stack shortens it by 15%).", 5f, 3600f);
+            WyrmfangCooldown = Bind(gear, "WyrmfangCooldown", 9f, "Seconds between Wyrmfang Tidebreaker casts (right click).", 0.5f, 120f);
 
             const string look = "8 - Audio and Visuals";
             ShowCooldownHud = Bind(look, "ShowCooldownHud", true, "Show the ability cooldown indicator at the bottom centre of the screen.");
@@ -179,6 +191,27 @@ namespace MuckAscendant.Core
             SnapshotTimeoutSeconds = Bind(saves, "SnapshotTimeoutSeconds", 4f, "[Host] How long a save waits for the other players to send their state. A player who does not answer in time keeps their last known state.", 1f, 30f);
             RestoreGraceSeconds = Bind(saves, "RestoreGraceSeconds", 3f, "[Host] Seconds without any damage after a saved world has been restored.", 0f, 30f);
             SnapshotPushSeconds = Bind(saves, "SnapshotPushSeconds", 60f, "Seconds between the automatic player state updates every player sends to the host, so a player who leaves keeps their progress.", 15f, 600f);
+
+            const string post = "11 - Post-Game";
+            PostGameEnabled = Bind(post, "Enabled", true,
+                "[Host] Endless Ascendant Mode. The ship's wheel offers a choice between setting sail and staying on Muck, and after Bob falls the crew can return to the island instead of ending the run. If false the ending is unchanged.");
+            MaxAscension = Bind(post, "MaxAscension", 50, "[Host] Highest ascension level. Every voyage completed and every Ender Bob slain raises it by one.", 1, 999);
+            AscensionHealth = Bind(post, "HealthPerAscension", 0.2f, "[Host] Extra enemy health per ascension level, on top of progression scaling.", 0f, 5f);
+            AscensionDamage = Bind(post, "DamagePerAscension", 0.1f, "[Host] Extra enemy damage per ascension level, on top of progression scaling.", 0f, 5f);
+            AscensionLoot = Bind(post, "LootPerAscension", 0.15f, "[Host] Extra enemy loot per ascension level, on top of progression scaling.", 0f, 5f);
+            AscensionNightSpawn = Bind(post, "NightSpawnPerAscension", 0.05f, "[Host] Extra chance per ascension level that a mini-boss walks the night (added to NightSpawnChance, at most 75%).", 0f, 1f);
+            ReturnSeconds = Bind(post, "ReturnSeconds", 12f, "[Host] How long the sea takes to recede when the crew returns to Muck.", 3f, 60f);
+            DecisionDelaySeconds = Bind(post, "DecisionDelaySeconds", 4f, "[Host] Seconds between Bob's fall and the host's choice to return or sail home.", 0f, 30f);
+
+            const string ender = "12 - Ender Bob";
+            EnderBobNaturalSpawn = Bind(ender, "NaturalSpawn", true, "[Host] In Endless Ascendant Mode Ender Bob also arrives on its own at nightfall. If false it only comes when an Abyssal Horn is blown.");
+            EnderBobFirstDelayDays = Bind(ender, "FirstDelayDays", 2, "[Host] Days after entering Endless Ascendant Mode before Ender Bob first arrives by itself.", 0, 100);
+            EnderBobIntervalDays = Bind(ender, "IntervalDays", 5, "[Host] Days between natural arrivals.", 1, 100);
+            EnderBobHpMultiplier = Bind(ender, "HealthMultiplier", 2.5f, "[Host] Ender Bob health relative to the Bob fought at sea, before ascension and progression scaling.", 0.1f, 50f);
+            EnderBobDamageMultiplier = Bind(ender, "DamageMultiplier", 1.3f, "[Host] Ender Bob damage multiplier (attacks and abilities).", 0.1f, 10f);
+            EnderBobScale = Bind(ender, "Scale", 1.15f, "[Host] Size of Ender Bob relative to Bob.", 0.5f, 2f);
+            EnderBobEnrageSpeed = Bind(ender, "EnrageAttackSpeed", 1.5f, "[Host] How much faster Ender Bob attacks in its last phase.", 1f, 4f);
+            EnderBobMaxMinions = Bind(ender, "MaxMinions", 6, "[Host] Most Enderlings alive at the same time in the last phase.", 0, 20);
 
             const string debug = "9 - Developer Tools";
             DebugToolsEnabled = Bind(debug, "Enabled", false,

@@ -49,6 +49,10 @@ namespace MuckAscendant.Systems
             Health = Mathf.Clamp(1f + days * ModConfig.HpPerDay.Value + gear * ModConfig.HpPerGearTier.Value, 1f, ModConfig.MaxHpScale.Value);
             Damage = Mathf.Clamp(1f + days * ModConfig.DamagePerDay.Value + gear * ModConfig.DamagePerGearTier.Value, 1f, ModConfig.MaxDamageScale.Value);
             Loot = Mathf.Clamp(1f + days * ModConfig.LootPerDay.Value + gear * ModConfig.LootPerGearTier.Value, 1f, ModConfig.MaxLootScale.Value);
+            // Endless Ascendant Mode goes beyond the progression limits.
+            Health *= PostGame.EndlessMode.HealthFactor;
+            Damage *= PostGame.EndlessMode.DamageFactor;
+            Loot *= PostGame.EndlessMode.LootFactor;
         }
 
         // The average of the living players: one fully equipped friend does not make the night deadly for a newcomer.

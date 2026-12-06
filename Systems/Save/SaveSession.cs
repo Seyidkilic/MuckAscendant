@@ -432,6 +432,7 @@ namespace MuckAscendant.Systems.Save
                 Log.Warn("Restore: " + quarantine.Count + " saved entries refer to content this version does not know; they are kept in the file.");
             }
             SaveHooks.RestoreAll(document.Obj("ascendant"));
+            SaveHooks.RestoreExtensions(document.Obj("extensions"));
 
             if (LocalClient.instance != null)
             {
@@ -596,7 +597,8 @@ namespace MuckAscendant.Systems.Save
             if (slotLocked) return "This save does not match the generated world";
             if (GameManager.state == GameManager.GameState.GameOver) return "The match is over";
             if (GameManager.gameSettings != null && GameManager.gameSettings.gameMode == GameSettings.GameMode.Versus) return "Versus matches cannot be saved";
-            if (Boat.Instance != null && Boat.Instance.status == Boat.BoatStatus.LeftIsland) return "The ship has left the island";
+            if (Boat.Instance != null && Boat.Instance.status == Boat.BoatStatus.LeftIsland || PostGame.EndlessMode.Phase != PostGame.VoyagePhase.Ashore)
+                return "The ship has left the island";
             if (ActiveSlot == null && SaveStore.Count() >= ModConfig.MaxSaveSlots.Value)
                 return "All " + ModConfig.MaxSaveSlots.Value + " save slots are used; delete one under Continue";
             return null;
@@ -713,6 +715,7 @@ namespace MuckAscendant.Systems.Save
                 .Set("day", Session.Day)
                 .Set("difficulty", settings != null ? settings.difficulty.ToString() : "")
                 .Set("mode", settings != null ? settings.gameMode.ToString() : "")
+                .Set("ascension", PostGame.EndlessMode.Active ? PostGame.EndlessMode.Ascension : 0)
                 .Set("players", names));
             if (settings != null)
                 document.Set("settings", new JsonObject()
@@ -728,7 +731,9 @@ namespace MuckAscendant.Systems.Save
             document.Set("world", WorldState.Capture(previous.Obj("world")));
             document.Set("ascendant", SaveHooks.CaptureAll(previous.Obj("ascendant")));
             document.Set("players", players);
-            if (previous.Obj("extensions") == null) document.Set("extensions", new JsonObject().Set("postGame", new JsonObject()));
+            JsonObject extensions = SaveHooks.CaptureExtensions(previous.Obj("extensions"));
+            if (extensions.Obj("postGame") == null) extensions.Set("postGame", new JsonObject());
+            document.Set("extensions", extensions);
             return document;
         }
 

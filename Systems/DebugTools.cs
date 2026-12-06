@@ -6,6 +6,7 @@ using HarmonyLib;
 using MuckAscendant.Bosses;
 using MuckAscendant.Core;
 using MuckAscendant.Items;
+using MuckAscendant.Systems.PostGame;
 using MuckAscendant.Systems.Save;
 using MuckAscendant.UI;
 using MuckAscendant.WorldGen;
@@ -79,6 +80,7 @@ namespace MuckAscendant.Systems
         {
             if (!Allowed) return false;
             if (kind == ArchetypeKind.VoidSovereign) return RaidBoss.Summon(PlayerMovement.Instance.transform.position);
+            if (kind == ArchetypeKind.EnderBob) return SummonEnderBob();
             ArchetypeDef def = Archetypes.Get(kind);
             Vector3 spot;
             if (def == null || !GameRefs.TryFindSpawnPoint(PlayerMovement.Instance.transform.position, 12f, 24f, out spot)) return false;
@@ -87,10 +89,27 @@ namespace MuckAscendant.Systems
             return true;
         }
 
+        /// <summary>Enters Endless Ascendant Mode if needed, then calls Ender Bob to the ship.</summary>
+        private static bool SummonEnderBob()
+        {
+            if (!EndlessMode.Active) EndlessMode.Ascend("Test panel");
+            string reason;
+            if (EnderBob.CanSummon(out reason)) return EnderBob.Summon();
+            Say("Ender Bob cannot come: " + reason + ".");
+            return false;
+        }
+
+        private static void GiveEnderItems()
+        {
+            Give(EnderContent.EnderScale, 20);
+            Give(EnderContent.AbyssalHorn, 2);
+            Give(EnderContent.Wyrmfang, 1);
+        }
+
         private static void DamageRaidBoss()
         {
-            EliteMob boss = RaidBoss.Current;
-            if (boss == null || RaidBoss.Immune) return;
+            EliteMob boss = RaidBoss.Current ?? EnderBob.Current;
+            if (boss == null || EliteMob.IsImmune(boss)) return;
             Strike(boss.Hitable, Mathf.CeilToInt(boss.Hitable.maxHp * 0.25f));
         }
 
@@ -185,6 +204,8 @@ namespace MuckAscendant.Systems
                 .Append("  damage x").Append(F(GameManager.instance.MobDamageMultiplier())).Append('\n');
             text.Append("Raid boss: ").Append(RaidBoss.State).Append("   hazards ").Append(Hazards.ActiveCount)
                 .Append("   crystals ").Append(AstralOre.CountNodes()).Append('\n');
+            text.Append("Post-game: ").Append(EndlessMode.Active ? "Endless, ascension " + EndlessMode.Ascension : "not started")
+                .Append("   voyage ").Append(EndlessMode.Phase).Append("   Ender Bob ").Append(EnderBob.State).Append('\n');
             foreach (EliteMob elite in EliteMob.Living)
                 if (elite != null && elite.Hitable != null)
                     text.Append("  ").Append(elite.Def.Name).Append("  ").Append(elite.Hitable.hp).Append(" / ").Append(elite.Hitable.maxHp).Append('\n');
@@ -220,8 +241,14 @@ namespace MuckAscendant.Systems
             GUILayout.BeginHorizontal();
             Button("Void Sovereign", () => SpawnBoss(ArchetypeKind.VoidSovereign));
             Button("Voidling", () => SpawnBoss(ArchetypeKind.Voidling));
-            Button("Raid boss -25%", DamageRaidBoss);
+            Button("Boss -25%", DamageRaidBoss);
             Button("Kill enemies", KillEnemies);
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            Button("Ascend", () => EndlessMode.Ascend("Test panel"));
+            Button("Ender Bob", () => SummonEnderBob());
+            Button("Ender items", GiveEnderItems);
             GUILayout.EndHorizontal();
 
             GUILayout.Label("Gear (dropped at your feet)", header);
@@ -307,7 +334,7 @@ namespace MuckAscendant.Systems
                     Say(SpawnBoss(def.Kind) ? def.Name + " spawned." : def.Name + " could not be spawned here.");
                     return;
                 }
-                Say("Bosses: inferno, frost, shadow, colossus, sovereign, voidling");
+                Say("Bosses: inferno, frost, shadow, colossus, sovereign, voidling, ender");
             }
             else if (verb == "gear")
             {
@@ -316,12 +343,17 @@ namespace MuckAscendant.Systems
                 Say("Astral set and legendaries dropped.");
             }
             else if (verb == "day" && int.TryParse(argument, NumberStyles.Integer, CultureInfo.InvariantCulture, out day)) SetDay(day);
+            else if (verb == "ascend")
+            {
+                EndlessMode.Ascend("Test command");
+                Say("Ascension " + EndlessMode.Ascension + ".");
+            }
             else if (verb == "info")
             {
                 // One message per line, because the chat cuts long messages off.
                 foreach (string line in instance.Describe().Split('\n')) Say(line);
             }
-            else Say("/" + Command + " [boss <name> | gear | day <n> | info]");
+            else Say("/" + Command + " [boss <name> | gear | day <n> | ascend | info]");
         }
 
         private static void Say(string message)

@@ -117,6 +117,7 @@ namespace MuckAscendant.UI
             if (cooldown == Cooldowns.Scepter) return AstralContent.Scepter.sprite;
             if (cooldown == Cooldowns.Eclipse) return AstralContent.EclipseBlade.sprite;
             if (cooldown == Cooldowns.Aegis) return AstralContent.Armor[1].Item.sprite;
+            if (cooldown == Cooldowns.Wyrmfang) return EnderContent.Wyrmfang != null ? EnderContent.Wyrmfang.sprite : null;
             return CharmRegistry.PhoenixEmber.sprite;
         }
 

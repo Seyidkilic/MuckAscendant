@@ -238,6 +238,18 @@ namespace MuckAscendant.UI
             });
         }
 
+        /// <summary>Host: shows a banner to one player (the host included). ASCII text only.</summary>
+        public static void To(int client, string heading, string detail, Color accent, float seconds = 5f)
+        {
+            ModNet.SendTo(client, NetOp.Banner, p =>
+            {
+                p.Write(heading);
+                p.Write(detail ?? "");
+                p.Write(new Vector3(accent.r, accent.g, accent.b));
+                p.Write(seconds);
+            });
+        }
+
         public static void Local(string heading, string detail, Color accent, float seconds = 5f)
         {
             if (!ModConfig.ShowBanners.Value) return;

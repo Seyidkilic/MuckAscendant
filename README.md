@@ -6,7 +6,8 @@
 
 An end-game and boss overhaul for [Muck](https://store.steampowered.com/app/1625450/Muck/), built on BepInEx 5.
 Muck Ascendant adds a new alloy and armor tier, legendary tools and weapons, beacon-lit mini-boss shrines, a
-two-phase raid boss and a choice of powerups at every loot chest, synchronized for every player in the lobby.
+two-phase raid boss, a choice of powerups at every loot chest and an endless post-game with its own superboss,
+synchronized for every player in the lobby.
 
 ## Features
 
@@ -28,6 +29,11 @@ two-phase raid boss and a choice of powerups at every loot chest, synchronized f
   legendary charms and the Astral Omni-Tool.
 - **Chest powerup choice:** every player who opens a loot chest picks one of three powerups.
 - **Progression scaling:** enemies and loot scale with elapsed days and the gear tier of the players.
+- **Endless Ascendant Mode:** the repaired ship's wheel offers a choice: set sail and face Bob, or stay on Muck. After
+  Bob falls the crew can return to the island instead of ending the run. Every voyage and every Ender Bob raises the
+  ascension, making enemies tougher and loot richer.
+- **Ender Bob:** a three-phase post-game superboss that circles the ship at nightfall, or when an Abyssal Horn is blown.
+  It drops Ender Scales, Void Hearts and the Wyrmfang greatsword.
 - **Saves and Continue:** the host saves the whole match from the pause menu, including every player's inventory,
   powerups and position, buildings, storage, the ship, monsters and boss fights. **Continue** in the main menu
   resumes it in a new lobby with the same friends.
@@ -91,10 +97,11 @@ The result is `bin/Release/netstandard2.0/MuckAscendant.dll`.
 |---|---|
 | `Core/` | Plugin entry point, configuration, networking, logging and Harmony patch runner |
 | `Items/` | Item registry, legendary tools, Phasium and Astral sets, gems, charms, models and icons |
-| `Bosses/` | Mini-boss archetypes, shrines, hazards, encounters and the Void Sovereign raid boss |
+| `Bosses/` | Mini-boss archetypes, shrines, hazards, encounters, the Void Sovereign raid boss and Ender Bob |
 | `Systems/` | Combat, weapon abilities, cooldowns, set bonuses, status effects, scaling, effects and debug tools |
 | `Systems/Save/` | Save files, world and player state, save transfer and the save and restore flow |
-| `UI/` | HUD, boss bar, cooldown view, floating text, the powerup choice window, Continue screen and save buttons |
+| `Systems/PostGame/` | Endless Ascendant Mode, the ship's wheel choice, the end of a voyage and the return to Muck |
+| `UI/` | HUD, boss bar, cooldown view, floating text, powerup and voyage choice windows, Continue screen and save buttons |
 | `WorldGen/` | Astral Crystal ore and world structure generation |
 | `Assets/` | `ascendantbundle`, the Unity asset bundle embedded in the DLL |
 | `docs/` | Reference documentation and release notes |

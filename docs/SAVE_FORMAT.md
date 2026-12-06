@@ -39,7 +39,9 @@ On load, a damaged main file falls back to its `.bak`. The Continue screen shows
   into the next save unchanged.
 - **Quarantine.** Saved entries that refer to content the running version does not know go to `world.quarantine`
   (or a player record's `quarantine`) instead of being lost.
-- **Extensions.** `extensions.postGame` is reserved for the post-game update (Phase 2).
+- **Extensions.** Features that span the whole match own a section of `extensions`. `extensions.postGame` holds
+  Endless Ascendant Mode and the Ender Bob schedule (see below). Fields inside it that this version does not know are
+  kept as well.
 
 ## Document layout
 
@@ -48,11 +50,11 @@ On load, a damaged main file falls back to its `.bak`. The Continue screen shows
   "format": "MuckAscendant.Save",    // fixed marker
   "schema": 1,                       // layout version; a newer schema is never loaded
   "modVersion": "4.0.0",
-  "protocol": 3,                     // mod network protocol of the writer
+  "protocol": 4,                     // mod network protocol of the writer
   "gameVersion": "...",
   "meta": {                          // what the Continue screen shows
     "name": "Host's Island", "savedUtc": "2026-12-06T18:45:12.0000000Z",
-    "day": 9, "difficulty": "Normal", "mode": "Survival", "players": ["Host", "Friend"]
+    "day": 9, "difficulty": "Normal", "mode": "Survival", "ascension": 0, "players": ["Host", "Friend"]
   },
   "settings": { "seed": 123, "gameMode": 0, "friendlyFire": 0, "difficulty": 1, "gameLength": 3 },
   "worldGen": {                      // the island must be generated identically to be restored
@@ -81,9 +83,31 @@ On load, a damaged main file falls back to its `.bak`. The Continue screen shows
     "archetypeShrines": { "shrines": [{ "kind": "InfernoLord", "kindId": 0, "pos": [0, 0, 0], "yaw": 45 }] }
   },
   "players": [ /* player records, see below */ ],
-  "extensions": { "postGame": {} }
+  "extensions": { "postGame": { /* see below */ } }
 }
 ```
+
+### Post-game section
+
+```jsonc
+"postGame": {
+  "version": 1,
+  "endless": true,          // Endless Ascendant Mode is running
+  "ascension": 3,           // 1 when it begins; +1 per completed voyage and per Ender Bob slain
+  "enteredDay": 14,         // day on which Endless Ascendant Mode began
+  "voyages": 1,             // voyages that ended with a return to Muck
+  "bobSlain": 1,            // Bob fights won at sea
+  "enderBobSlain": 1,
+  "enderBob": {
+    "nextDay": 21,          // next day on which Ender Bob comes by itself (-1 = not scheduled yet)
+    "lastDay": 19,          // last day the schedule looked at
+    "duskPending": false    // Ender Bob comes at the next nightfall (also set for a fight in progress)
+  }
+}
+```
+
+A save written before Phase 2 has an empty `postGame` object and starts outside Endless Ascendant Mode. The Continue
+screen shows the ascension next to the game mode.
 
 ### Player record
 
@@ -139,4 +163,6 @@ The host restores in three stages:
 - Hazards in flight, projectiles, status effects and particle effects.
 - Mobs from mob zones (they respawn by themselves).
 - A Void Sovereign ritual in progress: it starts again at the next dusk.
+- Bob and Ender Bob. An Ender Bob call or fight in progress is saved as `duskPending`: Ender Bob returns at the next
+  nightfall. Saves cannot be made while the ship is at sea, so a voyage is never saved half-way.
 - Battle shrines whose trigger object was already destroyed when the save was made.

@@ -14,7 +14,8 @@ namespace MuckAscendant.Bosses
         ShadowAssassin = 2,
         AncientColossus = 3,
         VoidSovereign = 4,
-        Voidling = 5
+        Voidling = 5,
+        EnderBob = 6
     }
 
     public sealed class ArchetypeDef
@@ -37,6 +38,8 @@ namespace MuckAscendant.Bosses
         public Func<InventoryItem> Gem;
         public Func<Powerup> Charm;        // null = any charm
         public EliteDrop[] Drops = new EliteDrop[0];
+        /// <summary>Finds the base monster when it is not looked up by <see cref="MobName"/> (Bob comes from the ship).</summary>
+        public Func<MobType> MobSource;
 
         private MobType mob;
 
@@ -45,6 +48,12 @@ namespace MuckAscendant.Bosses
             get
             {
                 if (mob != null) return mob;
+                if (MobSource != null)
+                {
+                    mob = MobSource();
+                    if (mob == null) Log.Error("Monster of " + Name + " not found, it cannot spawn.");
+                    return mob;
+                }
                 MobSpawner spawner = MobSpawner.Instance;
                 if (spawner == null || spawner.allMobs == null) return null;
                 foreach (MobType type in spawner.allMobs)
@@ -103,6 +112,14 @@ namespace MuckAscendant.Bosses
                 MobName = "Goblin", Tint = new Color(0.55f, 0.12f, 0.95f), TintAmount = 0.9f, Emission = 0.7f, ChatColor = "#d68bff",
                 Health = 1.4f, Scale = 0.75f, Speed = 1.7f, AnimationSpeed = 1.2f, IsMiniBoss = false,
                 Drops = new[] { new EliteDrop("Voidium Shard", 1, 1, 0.15f) }
+            },
+            new ArchetypeDef
+            {
+                Kind = ArchetypeKind.EnderBob, Name = "Ender Bob", Warning = "Wyrm of the Last Tide",
+                MobName = "Bob", MobSource = () => Boat.Instance != null ? Boat.Instance.dragonBoss : null,
+                Tint = new Color(0.10f, 0.78f, 0.72f), TintAmount = 0.55f, Emission = 0.45f, ChatColor = "#1fb8a8",
+                IsMiniBoss = false,
+                Drops = new[] { new EliteDrop("Coin", 300, 500) }
             },
         };
 

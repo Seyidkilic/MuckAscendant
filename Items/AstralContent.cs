@@ -142,7 +142,7 @@ namespace MuckAscendant.Items
             return item;
         }
 
-        private static InventoryItem Trophy(InventoryItem source, string name, string description, MeshBuilder model)
+        internal static InventoryItem Trophy(InventoryItem source, string name, string description, MeshBuilder model)
         {
             InventoryItem item = Material(source, name, description, model);
             item.sprite = IconFactory.Render(name, model, Quaternion.Euler(-8f, 14f, 0f), 0f, FallbackModels.Outline);
@@ -158,7 +158,7 @@ namespace MuckAscendant.Items
             ore.processTime = seconds;
         }
 
-        private static InventoryItem Weapon(InventoryItem source, string name, string description, MeshBuilder model, int damage, float speed, float range)
+        internal static InventoryItem Weapon(InventoryItem source, string name, string description, MeshBuilder model, int damage, float speed, float range)
         {
             InventoryItem item = Clone(source, name, description);
             item.scale = 1f;
