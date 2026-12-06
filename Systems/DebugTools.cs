@@ -3,22 +3,22 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using HarmonyLib;
-using MuckIlkMod.Bosses;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.UI;
-using MuckIlkMod.WorldGen;
+using MuckAscendant.Bosses;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.UI;
+using MuckAscendant.WorldGen;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>
-    /// Testing panel (F8 or /muckmod_debug). Off unless enabled in MuckIlkMod.cfg, and usable by the host only, so it can
+    /// Testing panel (F8 or /ascendant_debug). Off unless enabled in MuckAscendant.cfg, and usable by the host only, so it can
     /// never be used to cheat in somebody else's lobby.
     /// </summary>
     public sealed class DebugTools : MonoBehaviour
     {
-        private const string Command = "muckmod_debug";
+        private const string Command = "ascendant_debug";
         private const float PanelWidth = 560f;
 
         private static DebugTools instance;
@@ -208,7 +208,7 @@ namespace MuckIlkMod.Systems
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             GUILayout.BeginArea(new Rect(30f, 60f, PanelWidth, 960f), box);
-            GUILayout.Label("Muck Ascendant " + KatanaPlugin.Version + " - test panel", header);
+            GUILayout.Label("Muck Ascendant " + AscendantPlugin.Version + " - test panel", header);
             GUILayout.Label(info, label);
 
             GUILayout.Label("Bosses", header);
@@ -280,7 +280,7 @@ namespace MuckIlkMod.Systems
         {
             if (!ModConfig.DebugToolsEnabled.Value)
             {
-                Say("Test tools are off. Set Enabled = true under [9 - Developer Tools] in BepInEx/config/MuckIlkMod.cfg");
+                Say("Test tools are off. Set Enabled = true under [9 - Developer Tools] in BepInEx/config/MuckAscendant.cfg");
                 return;
             }
             if (!Allowed)

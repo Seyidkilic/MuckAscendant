@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>
     /// Applies every [HarmonyPatch] class on its own instead of PatchAll(), so one signature that changed in a

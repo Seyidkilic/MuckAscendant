@@ -1,32 +1,37 @@
-# Muck Ascendant (v3.5.0)
+# Muck Ascendant
 
-An end-game and boss overhaul mod for [Muck](https://store.steampowered.com/app/1625450/Muck/), built on BepInEx 5.
-It adds a new alloy and armor tier, legendary tools, mini-boss shrines and a two-phase raid boss.
+[![Version](https://img.shields.io/badge/version-4.0.0-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
+[![BepInEx](https://img.shields.io/badge/BepInEx-5.4.23.2-2f6fdf)](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-> The project was developed as `MuckIlkMod`. The DLL, config file and plugin GUID (`com.kyzanaa.muckkatana`) keep
-> their original names so that existing installs and settings continue to work.
+An end-game and boss overhaul for [Muck](https://store.steampowered.com/app/1625450/Muck/), built on BepInEx 5.
+Muck Ascendant adds a new alloy and armor tier, legendary tools and weapons, beacon-lit mini-boss shrines, a
+two-phase raid boss and a choice of powerups at every loot chest, synchronized for every player in the lobby.
 
 ## Features
 
 - **Phasium alloy and armor set:** fuse Obamium and Chunkium bars at the anvil and forge four armor pieces.
-  The full set gives +20% defense and +20% movement speed.
-- **Legendary tools**, crafted at the anvil from rubies, dark oak wood and a mini-boss gem:
+  The full set grants +20% defense and +20% movement speed.
+- **Legendary tools**, forged at the anvil from rubies, Dark Oak Wood and a mini-boss gem:
 
-  | Tool | Name in game | Highlights |
-  |---|---|---|
-  | Tek Atan Katana | Soulrender Katana | 150 damage, long reach |
-  | Efsane Balta | Titan Cleaver Axe | 120 damage, cuts every tree |
-  | Efsane Kazma | Starbreaker Pickaxe | 120 damage, mines every ore |
+  | Tool | Highlights |
+  |---|---|
+  | Soulrender Katana | 150 damage, long reach |
+  | Titan Cleaver Axe | 120 damage, fells every tree |
+  | Starbreaker Pickaxe | 120 damage, mines every ore |
 
-- **Beacon-lit mini-boss shrines:** one single-use shrine each for the Inferno Lord, Frost Warden, Shadow Assassin
-  and Ancient Colossus, with their own abilities and drops.
+- **Mini-boss shrines:** one single-use shrine each for the Inferno Lord, Frost Warden, Shadow Assassin and
+  Ancient Colossus, each with its own abilities and trophy drops.
 - **Void Sovereign raid boss:** summon it with a Void Sigil, or face it on the night of day 12 and every 10 days after.
   It enrages at half health and drops the Eclipse Blade.
-- **Astral tier:** mine fallen Astral Crystals from day 7 for stronger armor, weapons with right-click abilities
-  and an Omni-Tool.
+- **Astral tier:** mine fallen Astral Crystals from day 7 for stronger armor, weapons with right-click abilities,
+  legendary charms and the Astral Omni-Tool.
+- **Chest powerup choice:** every player who opens a loot chest picks one of three powerups.
+- **Progression scaling:** enemies and loot scale with elapsed days and the gear tier of the players.
 
-Recipes, boss abilities and balance numbers are in [MEGA_UPDATE_REPORT.md](MEGA_UPDATE_REPORT.md). That document still
-uses the older Turkish names for the legendary tools and gems.
+Recipes, boss abilities, balance numbers and every config entry are documented in
+[docs/MEGA_UPDATE_REPORT.md](docs/MEGA_UPDATE_REPORT.md). Release notes for 3.5.0 are in
+[docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
 
 ## Installation
 
@@ -34,13 +39,20 @@ uses the older Turkish names for the legendary tools and gems.
    [BepInEx releases](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2) and extract it into the Muck folder,
    next to `Muck.exe`.
 2. Start the game once and close it, so that BepInEx creates its folders.
-3. Copy `MuckIlkMod.dll` into `Muck/BepInEx/plugins/`. The models are embedded, so no other file is needed.
-4. Start the game. Settings are created in `Muck/BepInEx/config/MuckIlkMod.cfg`.
+3. Copy `MuckAscendant.dll` into `Muck/BepInEx/plugins/`. The models are embedded, so no other file is needed.
+4. Start the game. Settings are created in `Muck/BepInEx/config/MuckAscendant.cfg`.
 
-**Multiplayer:** every player needs the same DLL. Settings marked `[All]` must also match.
-Since 3.5.0 the chest powerup choice, mini-boss shrines, boss phases, abilities and drops are synchronized for every
-player, not only the host. This was tested with a simulated second player, not yet between two real computers.
-See [PATCH_NOTES_3.5.0.md](PATCH_NOTES_3.5.0.md).
+**Multiplayer:** every player needs the same DLL version. Settings marked `[All]` must also match for everyone.
+
+### Upgrading from 3.x
+
+Version 4.0.0 renames the mod's files and plugin identity.
+
+1. **Delete** `Muck/BepInEx/plugins/MuckIlkMod.dll`, then copy in `MuckAscendant.dll`. If the old DLL is left in place,
+   BepInEx refuses to load the two together and reports the conflict in `BepInEx/LogOutput.log`.
+2. Your settings carry over automatically: on first launch `MuckIlkMod.cfg` is copied to `MuckAscendant.cfg`.
+   The old file can be deleted afterwards.
+3. The developer chat command is now `/ascendant_debug`.
 
 ## Building from source
 
@@ -57,16 +69,22 @@ If Muck is not in the default Steam folder, pass its location:
 dotnet build -c Release -p:MuckDir="D:\SteamLibrary\steamapps\common\Muck"
 ```
 
-The result is `bin/Release/netstandard2.0/MuckIlkMod.dll`.
+The result is `bin/Release/netstandard2.0/MuckAscendant.dll`.
 
-## Türkçe Özet
+## Project structure
 
-**Muck Ascendant**, Muck için BepInEx 5 tabanlı bir oyun sonu ve boss modudur.
+| Path | Contents |
+|---|---|
+| `Core/` | Plugin entry point, configuration, networking, logging and Harmony patch runner |
+| `Items/` | Item registry, legendary tools, Phasium and Astral sets, gems, charms, models and icons |
+| `Bosses/` | Mini-boss archetypes, shrines, hazards, encounters and the Void Sovereign raid boss |
+| `Systems/` | Combat, weapon abilities, cooldowns, set bonuses, status effects, scaling, effects and debug tools |
+| `UI/` | HUD, boss bar, cooldown view, floating text and the powerup choice window |
+| `WorldGen/` | Astral Crystal ore and world structure generation |
+| `Assets/` | `ascendantbundle`, the Unity asset bundle embedded in the DLL |
+| `docs/` | Reference documentation and release notes |
 
-- **İçerik:** Phasium alaşımı ve zırh seti, Tek Atan Katana, Efsane Balta, Efsane Kazma, ışık sütunlu mini boss
-  sunakları ve Void Sovereign raid boss'u. Aletler oyunda İngilizce adlarıyla görünür (yukarıdaki tabloya bakın).
-- **Kurulum:** BepInEx 5.4.23.2'yi (x64) Muck klasörüne çıkarın, oyunu bir kez açıp kapatın, ardından
-  `MuckIlkMod.dll` dosyasını `BepInEx/plugins/` klasörüne kopyalayın.
-- **Çok oyunculu:** Lobideki herkeste aynı DLL bulunmalıdır. 3.5.0 ile sandık seçimi, sunaklar, boss aşamaları ve
-  yetenekler yalnızca host için değil, tüm oyuncular için senkronize çalışır.
-- **Derleme:** `dotnet build -c Release`. Oyun başka bir klasördeyse `-p:MuckDir="..."` ekleyin.
+## License
+
+Muck Ascendant is released under the [MIT License](LICENSE). Muck is a game by Dani; this project is an unofficial,
+fan-made modification and is not affiliated with its developer.

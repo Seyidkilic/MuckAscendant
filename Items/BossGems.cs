@@ -1,7 +1,7 @@
-﻿using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     public sealed class BossGemDef
     {
@@ -23,7 +23,7 @@ namespace MuckIlkMod.Items
         {
             new BossGemDef { Name = "Crimson Core", Description = "The still-beating molten heart torn from the Ancient Colossus.", Tint = new Color(0.95f, 0.10f, 0.10f) },
             new BossGemDef { Name = "Frost Soul Crystal", Description = "The eternal frozen essence of the Frost Warden.", Tint = new Color(0.15f, 0.45f, 1.00f) },
-            new BossGemDef { Name = "Inferno Ancient Essence", Description = "An unquenchable ember core left behind by the Inferno Lord.", Tint = new Color(1.00f, 0.55f, 0.05f) },
+            new BossGemDef { Name = "Infernal Essence", Description = "An unquenchable ember core left behind by the Inferno Lord.", Tint = new Color(1.00f, 0.55f, 0.05f) },
         };
 
         public static void Register(ItemManager manager)

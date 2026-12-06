@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>Low-poly models of the end-game content. Icons are rendered from the same geometry.</summary>
     public static class AstralModels

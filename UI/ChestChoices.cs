@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
 using UnityEngine;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>
     /// "Pick one of three" for loot chests, for every player in the lobby.
@@ -18,7 +18,7 @@ namespace MuckIlkMod.UI
     public sealed class ChestChoices : MonoBehaviour
     {
         public const int Cards = 3;
-        public const string Title = "Bir özellik seç";
+        public const string Title = "Choose a Powerup";
         /// <summary>The player's window closes by itself after this long; the host then picks one of the cards.</summary>
         public const float AnswerSeconds = 60f;
         /// <summary>The host waits a little longer, for answers that are still on their way.</summary>

@@ -1,5 +1,9 @@
 # Muck Ascendant 3.5.0 - Bugfix & Multiplayer Sync
 
+> **Naming note:** this document has been updated to the names used since 4.0.0. The DLL is `MuckAscendant.dll`,
+> the settings file is `MuckAscendant.cfg`, the embedded model bundle is `ascendantbundle` and every item uses its
+> English in-game name. See the README for upgrading from 3.x.
+
 3.5.0 adds no new content. It makes every feature work the same for the host and for connected players, and fixes the
 problems below; everything else in this document (3.0.0) still applies. A release-ready summary is in
 [PATCH_NOTES_3.5.0.md](PATCH_NOTES_3.5.0.md).
@@ -88,18 +92,18 @@ Result: **90 checks passed, 0 failed, 0 exceptions, 0 mod errors.**
 
 # Muck Ascendant 3.0.0 - End-Game & Boss Overhaul
 
-The plugin GUID (`com.kyzanaa.muckkatana`), plugin name, assembly name (`MuckIlkMod.dll`) and project folder are unchanged.
+The plugin GUID, plugin name and assembly name were unchanged in 3.0.0; they were renamed in 4.0.0.
 The version went from 2.0.0 to 3.0.0. The original 2.0.0 sources are kept in a local backup that is not part of this repository.
 
 ## 1. Install
 
 1. Build: `dotnet build -c Release`
    (game in another folder: add `-p:MuckDir="D:\SteamLibrary\steamapps\common\Muck"`).
-2. Copy `bin\Release\netstandard2.0\MuckIlkMod.dll` to `Muck\BepInEx\plugins\` and overwrite the old file.
+2. Copy `bin\Release\netstandard2.0\MuckAscendant.dll` to `Muck\BepInEx\plugins\` and overwrite the old file.
    **This was not done for you:** your installed game still has the old version.
-3. Start the game once. It creates `Muck\BepInEx\config\MuckIlkMod.cfg`.
+3. Start the game once. It creates `Muck\BepInEx\config\MuckAscendant.cfg`.
 
-`katanabundle` is embedded in the DLL, so no other file is needed.
+`ascendantbundle` is embedded in the DLL, so no other file is needed.
 
 **Multiplayer:** every player needs this same DLL. Config entries marked `[All]` must also be equal for everyone.
 
@@ -148,12 +152,12 @@ Principles:
 ### Bugs fixed from 2.0.0
 
 - **Armor slots:** the grey silhouette no longer shows through equipped armor.
-- **"Efsane Balta":** it was based on a hidden joke item and dealt 45 damage. It now deals the intended 120.
+- **Titan Cleaver Axe:** it was based on a hidden joke item and dealt 45 damage. It now deals the intended 120.
 - **Missing recipes:** axe and pickaxe recipes did not appear at the anvil.
 - **Bundle loading:** a missing, empty or damaged bundle no longer breaks the mod. Simple replacement models are used.
 - **Second match:** static data from the first match no longer leaks into the next one.
 - **Phasium:** the set bonus now also counts in the host's damage calculation (62 armor in total).
-- **Gem names:** they are now plain ASCII (`Kizil Cekirdek`, `Mavi Ruh Kristali`, `Turuncu Kadim Oz`). The game's font has no Turkish letters and showed boxes.
+- **Gem names:** they are now plain ASCII (Crimson Core, Frost Soul Crystal, Infernal Essence). The game's font has no glyphs for accented letters and showed boxes.
 
 ## 4. New items
 
@@ -161,7 +165,7 @@ Principles:
 
 | Item | Source |
 |---|---|
-| Astral Crystal | Falls from the sky each morning from day 7 (4 per day, marked by a light beam). 4-8 per node. Needs an Adamantite Pickaxe, Efsane Kazma or Omni-Tool |
+| Astral Crystal | Falls from the sky each morning from day 7 (4 per day, marked by a light beam). 4-8 per node. Needs an Adamantite Pickaxe, Starbreaker Pickaxe or Omni-Tool |
 | Voidium Shard | Mini-bosses (3-7), crystal nodes (50%: 1-2), ordinary enemies from day 7 (6%), raid boss (8-14) |
 | Shadow Essence | Shadow Assassin |
 | Void Heart | Raid boss: one per living player, plus one |
@@ -175,14 +179,14 @@ Principles:
 | Phasium Bar | 1 Obamium bar + 1 Chunkium bar |
 | **Astral Alloy** | 2 Astral Bar + 1 Voidium Bar + 1 Phasium Bar |
 | Astral Helmet / Chestplate / Pants / Boots | 4 / 7 / 6 / 3 Astral Alloy |
-| Astral Cleaver | 6 Astral Alloy + 1 Kizil Cekirdek + 20 Dark Oak Wood |
-| Voidstorm Scepter | 5 Astral Alloy + 3 Voidium Bar + 1 Mavi Ruh Kristali + 1 Turuncu Kadim Oz |
+| Astral Cleaver | 6 Astral Alloy + 1 Crimson Core + 20 Dark Oak Wood |
+| Voidstorm Scepter | 5 Astral Alloy + 3 Voidium Bar + 1 Frost Soul Crystal + 1 Infernal Essence |
 | Astral Omni-Tool | 5 Astral Alloy + 1 Adamantite Axe + 1 Adamantite Pickaxe |
 | Void Sigil | 3 Voidium Bar + 1 Shadow Essence + 5 Phasium Bar |
 | Phasium Helmet / Chestplate / Pants / Boots | 5 / 10 / 8 / 4 Phasium Bar |
-| Tek Atan Katana | 10 Ruby + 25 Dark Oak Wood + 1 Mavi Ruh Kristali |
-| Efsane Balta | 10 Ruby + 25 Dark Oak Wood + 1 Turuncu Kadim Oz |
-| Efsane Kazma | 10 Ruby + 25 Dark Oak Wood + 1 Kizil Cekirdek |
+| Soulrender Katana | 10 Ruby + 25 Dark Oak Wood + 1 Frost Soul Crystal |
+| Titan Cleaver Axe | 10 Ruby + 25 Dark Oak Wood + 1 Infernal Essence |
+| Starbreaker Pickaxe | 10 Ruby + 25 Dark Oak Wood + 1 Crimson Core |
 
 ### Astral armor (12 / 25 / 20 / 10 = 67 armor)
 
@@ -223,10 +227,10 @@ Coloured circles mark where an attack will land.
 
 | Boss | Abilities | Unique drops |
 |---|---|---|
-| **Inferno Lord** | Meteor volley that leaves fire, fireball fans, a line of burning ground | Turuncu Kadim Oz, coal, Obamium bars, Phoenix Ember |
-| **Frost Warden** | Frost shockwave (slows you, **jump over it**), line of ice spikes. Weapon hits deal only 50%, abilities deal full damage | Mavi Ruh Kristali, Mithril and Adamantite bars, Starlight Prism |
+| **Inferno Lord** | Meteor volley that leaves fire, fireball fans, a line of burning ground | Infernal Essence, coal, Obamium bars, Phoenix Ember |
+| **Frost Warden** | Frost shockwave (slows you, **jump over it**), line of ice spikes. Weapon hits deal only 50%, abilities deal full damage | Frost Soul Crystal, Mithril and Adamantite bars, Starlight Prism |
 | **Shadow Assassin** | Blinks behind you and strikes 4-6 times, triple blink, dagger fans. Slow for a moment after a combo | Shadow Essence, rubies, most coins, Void Siphon |
-| **Ancient Colossus** | Ground slam that throws you far, tremor ring (**jump**), thrown boulders. Weapon hits deal 80% | Kizil Cekirdek, Chunkium and Obamium bars, any charm |
+| **Ancient Colossus** | Ground slam that throws you far, tremor ring (**jump**), thrown boulders. Weapon hits deal 80% | Crimson Core, Chunkium and Obamium bars, any charm |
 
 All of them also drop Voidium Shards and coins. Most attack more heavily when their health is low.
 
@@ -254,7 +258,7 @@ This is added on top of the game's own difficulty curve and calculated by the ho
 Gear tier (0-6) is the average of armor and best weapon held, over all living players. Astral armor with a legendary weapon is tier 6.
 Example: day 14 at tier 6 gives health x1.40, damage x1.20, loot x1.48. Animals are not scaled.
 
-## 7. Config: `BepInEx/config/MuckIlkMod.cfg`
+## 7. Config: `BepInEx/config/MuckAscendant.cfg`
 
 Every entry is explained in the file itself. `[Host]` means only the host's value counts, `[All]` means everyone needs the same value.
 
@@ -272,9 +276,9 @@ Every entry is explained in the file itself. `[Host]` means only the host's valu
 
 ## 8. How to test it in the game
 
-1. In `MuckIlkMod.cfg` set `Enabled = true` under `[9 - Developer Tools]`. Start a single-player game.
-2. Press **F8**, or type `/muckmod_debug` in chat. The panel shows the current multipliers.
-   Chat also accepts `/muckmod_debug boss frost`, `gear`, `day 12` and `info`.
+1. In `MuckAscendant.cfg` set `Enabled = true` under `[9 - Developer Tools]`. Start a single-player game.
+2. Press **F8**, or type `/ascendant_debug` in chat. The panel shows the current multipliers.
+   Chat also accepts `/ascendant_debug boss frost`, `gear`, `day 12` and `info`.
 3. **Gear:** press *Astral set* and *Legendaries*, close the panel and equip the armor. Check the armor slots and the "ASTRAL SET COMPLETE" text.
 4. **Abilities:** hold each weapon and right-click. Watch the cooldown row at the bottom.
 5. **Set bonus:** press *Voidling* and let it hit you. The shield bursts.

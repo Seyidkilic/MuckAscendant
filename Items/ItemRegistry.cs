@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>
     /// Single place where custom items enter the game. ItemManager.InitAllItems runs once in the menu and once per

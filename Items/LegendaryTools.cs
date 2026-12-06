@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>One tool modelled in the embedded bundle (katana, axe, pickaxe).</summary>
     public sealed class LegendaryToolDef

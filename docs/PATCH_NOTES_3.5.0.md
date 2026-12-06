@@ -1,5 +1,9 @@
 # Muck Ascendant v3.5.0 — Bugfix & Multiplayer Sync
 
+> **Naming note:** this document has been updated to the names used since 4.0.0. The DLL is `MuckAscendant.dll`,
+> the settings file is `MuckAscendant.cfg`, the embedded model bundle is `ascendantbundle` and every item uses its
+> English in-game name. See the README for upgrading from 3.x.
+
 > **Release type:** stability and multiplayer · **New content:** none · **New config entries:** none
 > **Requires:** BepInEx 5.4.23.2 (x64) · **Lobby:** every player needs v3.5.0 · **Mod protocol:** 2
 
@@ -51,7 +55,7 @@ shrines, boss phases, abilities and loot now work and stay in sync for every pla
 
 ## Upgrade and compatibility
 
-1. Replace `BepInEx/plugins/MuckIlkMod.dll`. Your `MuckIlkMod.cfg` and existing worlds keep working; there are no new
+1. Replace the mod DLL in `BepInEx/plugins/`. Your settings file and existing worlds keep working; there are no new
    config entries.
 2. **Everyone in the lobby needs v3.5.0.** Config entries marked `[All]` must still match.
 
@@ -70,7 +74,7 @@ Mixed versions are not supported, but they degrade instead of breaking:
 ### What changed
 
 Before, only the host could pick one of three powerups from a loot chest. Now the player who opens a chest gets the
-three-card window (`Bir özellik seç`) on their own screen, wherever they are in the lobby.
+three-card window (`Choose a Powerup`) on their own screen, wherever they are in the lobby.
 
 ### Root cause
 
@@ -459,7 +463,7 @@ player.
 ## Install
 
 1. Install BepInEx 5.4.23.2 (x64) into the Muck folder and start the game once.
-2. Copy `MuckIlkMod.dll` into `Muck/BepInEx/plugins/`, overwriting the old file.
+2. Copy `MuckAscendant.dll` into `Muck/BepInEx/plugins/`, overwriting the old file.
 3. Make sure every player in the lobby uses the same v3.5.0 DLL. Config entries marked `[All]` must also match.
 4. Start the game and check `BepInEx/LogOutput.log` for `Harmony: 37 patch classes applied, 0 failed.`
 

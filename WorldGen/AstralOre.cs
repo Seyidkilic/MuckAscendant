@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.Systems;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.Systems;
+using MuckAscendant.UI;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
 
-namespace MuckIlkMod.WorldGen
+namespace MuckAscendant.WorldGen
 {
     /// <summary>
     /// Astral Crystals do not exist in the generated world: from the configured day on they fall from the sky each
@@ -18,7 +18,7 @@ namespace MuckIlkMod.WorldGen
     public static class AstralOre
     {
         private const int FirstId = 2000000;
-        private const int MinimumPickaxeTier = 4;       // Adamantite pickaxe, Efsane Kazma, Omni-Tool
+        private const int MinimumPickaxeTier = 4;       // Adamantite Pickaxe, Starbreaker Pickaxe, Omni-Tool
         public const float FallSeconds = 2.2f;
 
         private const int MaxId = FirstId + 1000000;

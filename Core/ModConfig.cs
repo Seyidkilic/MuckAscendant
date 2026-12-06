@@ -3,15 +3,18 @@ using BepInEx;
 using BepInEx.Configuration;
 using UnityEngine;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>
-    /// All tunables, stored in BepInEx/config/MuckIlkMod.cfg (created on first launch).
+    /// All tunables, stored in BepInEx/config/MuckAscendant.cfg (created on first launch).
     /// [Host] settings are read on the host only; [All] settings must be identical for every player in a lobby.
     /// </summary>
     public static class ModConfig
     {
-        public const string FileName = "MuckIlkMod.cfg";
+        public const string FileName = "MuckAscendant.cfg";
+
+        /// <summary>Config file name used up to 3.5.0; its settings are carried over once.</summary>
+        public const string LegacyFileName = "MuckIlkMod.cfg";
 
         // General
         public static ConfigEntry<bool> VerboseLogging, UnlockRecipesImmediately, PerkChoiceOnChests;
@@ -57,9 +60,34 @@ namespace MuckIlkMod.Core
 
         private static ConfigFile file;
 
+        /// <summary>
+        /// Copies the 3.x settings file to the new name when no new file exists yet. The old file is left in place as a
+        /// backup; section and key names are unchanged, so every value carries over.
+        /// </summary>
+        private static void MigrateLegacyFile(string path)
+        {
+            string legacy = Path.Combine(Paths.ConfigPath, LegacyFileName);
+            if (File.Exists(path) || !File.Exists(legacy)) return;
+            try
+            {
+                File.Copy(legacy, path);
+                Log.Info("Settings carried over from " + LegacyFileName + " to " + FileName + ". The old file can be deleted.");
+            }
+            catch (IOException e)
+            {
+                Log.Warn("Could not carry over " + LegacyFileName + "; default settings are used. " + e.Message);
+            }
+            catch (System.UnauthorizedAccessException e)
+            {
+                Log.Warn("Could not carry over " + LegacyFileName + "; default settings are used. " + e.Message);
+            }
+        }
+
         public static void Init()
         {
-            file = new ConfigFile(Path.Combine(Paths.ConfigPath, FileName), true);
+            string path = Path.Combine(Paths.ConfigPath, FileName);
+            MigrateLegacyFile(path);
+            file = new ConfigFile(path, true);
 
             const string general = "1 - General";
             UnlockRecipesImmediately = Bind(general, "UnlockRecipesImmediately", true,
@@ -143,7 +171,7 @@ namespace MuckIlkMod.Core
 
             const string debug = "9 - Developer Tools";
             DebugToolsEnabled = Bind(debug, "Enabled", false,
-                "Enable the testing panel and the chat command /muckmod_debug (spawn bosses, grant gear, change the day). Spawning needs host rights.");
+                "Enable the testing panel and the chat command /ascendant_debug (spawn bosses, grant gear, change the day). Spawning needs host rights.");
             DebugKey = file.Bind(debug, "ToggleKey", KeyCode.F8, "Key that opens the testing panel when Enabled is true.");
         }
 

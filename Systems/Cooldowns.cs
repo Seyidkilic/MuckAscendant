@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>State of one ability timer. Times are game time, so pausing single player also pauses cooldowns.</summary>
     public sealed class Cooldown

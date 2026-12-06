@@ -3,7 +3,7 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>
     /// Lifecycle of one match. The game resets its own static id counters every time the game scene loads, so any

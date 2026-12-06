@@ -2,7 +2,7 @@ using System;
 using HarmonyLib;
 using UnityEngine;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>
     /// Guards for crashes in the game's own packet handling that this mod makes more likely (more generated structures,

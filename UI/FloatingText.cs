@@ -1,8 +1,8 @@
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using TMPro;
 using UnityEngine;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>Coloured status words in the world (RESIST, SLOWED, AEGIS...). Pooled, always facing the camera.</summary>
     public sealed class FloatingText : MonoBehaviour

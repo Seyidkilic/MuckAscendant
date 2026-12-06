@@ -1,11 +1,11 @@
 using System.Globalization;
-using MuckIlkMod.Bosses;
-using MuckIlkMod.Core;
+using MuckAscendant.Bosses;
+using MuckAscendant.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>
     /// Wide health bar of the raid boss at the top of the screen: name and phase, a pale trail showing recent damage, a

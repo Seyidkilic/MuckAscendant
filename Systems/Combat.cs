@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>Damage dealt by abilities, plus the hooks that set bonuses and charms listen to.</summary>
     public static class Combat

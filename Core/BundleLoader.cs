@@ -5,16 +5,16 @@ using System.Reflection;
 using System.Text;
 using UnityEngine;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>
-    /// Loads the embedded "katanabundle". Every failure mode (missing resource, empty or truncated stream,
+    /// Loads the embedded "ascendantbundle". Every failure mode (missing resource, empty or truncated stream,
     /// wrong file type, incompatible Unity version, missing prefab) ends in a log line and an empty lookup;
     /// the item code then falls back to its built-in procedural models.
     /// </summary>
     public static class BundleLoader
     {
-        private const string ResourceSuffix = "katanabundle";
+        private const string ResourceSuffix = "ascendantbundle";
         private const string BundleSignature = "UnityFS";
         private const int MinimumBundleSize = 64;
 
@@ -52,7 +52,7 @@ namespace MuckIlkMod.Core
             }
             if (resourceName == null)
             {
-                Log.Error("Embedded resource 'katanabundle' is missing from the DLL; using built-in models.");
+                Log.Error("Embedded resource 'ascendantbundle' is missing from the DLL; using built-in models.");
                 return null;
             }
 
@@ -74,7 +74,7 @@ namespace MuckIlkMod.Core
             }
             catch (Exception e)
             {
-                Log.Error("Reading 'katanabundle' failed; using built-in models. " + e);
+                Log.Error("Reading 'ascendantbundle' failed; using built-in models. " + e);
                 return null;
             }
         }
@@ -84,7 +84,7 @@ namespace MuckIlkMod.Core
         {
             if (!LooksLikeBundle(data))
             {
-                Log.Error("'katanabundle' is empty, truncated or not a Unity asset bundle; using built-in models.");
+                Log.Error("'ascendantbundle' is empty, truncated or not a Unity asset bundle; using built-in models.");
                 return false;
             }
 
@@ -94,7 +94,7 @@ namespace MuckIlkMod.Core
                 bundle = AssetBundle.LoadFromMemory(data);
                 if (bundle == null)
                 {
-                    Log.Error("Unity rejected 'katanabundle' (corrupt or built for another Unity version); using built-in models.");
+                    Log.Error("Unity rejected 'ascendantbundle' (corrupt or built for another Unity version); using built-in models.");
                     return false;
                 }
 
@@ -103,12 +103,12 @@ namespace MuckIlkMod.Core
                     if (prefab == null || prefabs.ContainsKey(prefab.name)) continue;
                     prefabs.Add(prefab.name, prefab);
                 }
-                Log.Info("katanabundle loaded, prefabs: " + string.Join(", ", new List<string>(prefabs.Keys).ToArray()));
+                Log.Info("ascendantbundle loaded, prefabs: " + string.Join(", ", new List<string>(prefabs.Keys).ToArray()));
                 return prefabs.Count > 0;
             }
             catch (Exception e)
             {
-                Log.Error("Loading 'katanabundle' failed; using built-in models. " + e);
+                Log.Error("Loading 'ascendantbundle' failed; using built-in models. " + e);
                 return false;
             }
             finally

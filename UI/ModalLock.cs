@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>
     /// Gives a window of this mod exclusive input: cursor free, camera and player controls off, and the world frozen in

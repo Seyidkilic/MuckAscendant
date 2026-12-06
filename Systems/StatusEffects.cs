@@ -1,8 +1,8 @@
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>Timed effects on the local player: slow, speed surge and brief invulnerability.</summary>
     public static class StatusEffects

@@ -1,20 +1,28 @@
 using BepInEx;
 using HarmonyLib;
-using MuckIlkMod.Bosses;
-using MuckIlkMod.Items;
-using MuckIlkMod.Systems;
-using MuckIlkMod.UI;
-using MuckIlkMod.WorldGen;
+using MuckAscendant.Bosses;
+using MuckAscendant.Items;
+using MuckAscendant.Systems;
+using MuckAscendant.UI;
+using MuckAscendant.WorldGen;
 using UnityEngine;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
-    /// <summary>Entry point. GUID and display name are unchanged since version 1, so existing setups keep working.</summary>
-    [BepInPlugin(Guid, "Kyzanaa Ozel Esyalar", Version)]
-    public class KatanaPlugin : BaseUnityPlugin
+    /// <summary>
+    /// Entry point. Since 4.0.0 the plugin uses its own GUID; a leftover 3.x DLL (old GUID) in the plugins folder would
+    /// patch the game a second time, so BepInEx refuses to load both together and names the conflict in its log.
+    /// </summary>
+    [BepInPlugin(Guid, Name, Version)]
+    [BepInIncompatibility(LegacyGuid)]
+    public class AscendantPlugin : BaseUnityPlugin
     {
-        public const string Guid = "com.kyzanaa.muckkatana";
-        public const string Version = "3.5.0";
+        public const string Guid = "com.seyidkilic.muckascendant";
+        public const string Name = "Muck Ascendant";
+        public const string Version = "4.0.0";
+
+        /// <summary>GUID used up to 3.5.0.</summary>
+        public const string LegacyGuid = "com.kyzanaa.muckkatana";
 
         private void Awake()
         {
@@ -50,12 +58,12 @@ namespace MuckIlkMod.Core
 
             CreateSystems();
             PatchRunner.Apply(new Harmony(Guid));
-            Logger.LogInfo("Muck Ascendant " + Version + " ready. Settings: BepInEx/config/" + ModConfig.FileName);
+            Logger.LogInfo(Name + " " + Version + " ready. Settings: BepInEx/config/" + ModConfig.FileName);
         }
 
         private static void CreateSystems()
         {
-            var host = new GameObject("MuckIlkMod") { hideFlags = HideFlags.HideAndDontSave };
+            var host = new GameObject("MuckAscendant") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(host);
             host.AddComponent<Vfx>();
             host.AddComponent<Sfx>();

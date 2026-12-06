@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>
     /// The dark helmet/torso/pants/boots/arrow/shield silhouettes are the background image of those slots themselves

@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using MuckIlkMod.Core;
-using MuckIlkMod.Systems;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.Systems;
+using MuckAscendant.UI;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
 
-namespace MuckIlkMod.Bosses
+namespace MuckAscendant.Bosses
 {
     /// <summary>
     /// Single-use, beacon-lit shrine that calls one archetype. It is a recoloured copy of the normal boss shrine and

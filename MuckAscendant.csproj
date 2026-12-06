@@ -2,12 +2,19 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <AssemblyName>MuckIlkMod</AssemblyName>
-    <RootNamespace>MuckIlkMod</RootNamespace>
-    <Description>Tek Atan Katana Modu - End-Game &amp; Boss Overhaul</Description>
-    <Version>3.5.0</Version>
+    <AssemblyName>MuckAscendant</AssemblyName>
+    <RootNamespace>MuckAscendant</RootNamespace>
+    <Product>Muck Ascendant</Product>
+    <Description>Muck Ascendant - end-game and boss overhaul for Muck</Description>
+    <Authors>Seyid Abdüsselam Kılıç</Authors>
+    <Copyright>Copyright (c) 2026 Seyid Abdüsselam Kılıç</Copyright>
+    <RepositoryUrl>https://github.com/Seyidkilic/MuckAscendant</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Version>4.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
+    <!-- Keep local folder paths (user name, checkout folder) out of the DLL and its debug info. -->
+    <PathMap>$(MSBuildProjectDirectory)=MuckAscendant</PathMap>
     <!-- Override with: dotnet build -p:MuckDir="D:\SteamLibrary\steamapps\common\Muck" -->
     <MuckDir Condition="'$(MuckDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Muck</MuckDir>
     <ManagedDir>$(MuckDir)\Muck_Data\Managed</ManagedDir>
@@ -15,7 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="katanabundle" />
+    <EmbeddedResource Include="Assets/ascendantbundle" LogicalName="MuckAscendant.ascendantbundle" />
   </ItemGroup>
 
   <!-- Game and loader assemblies are only referenced, never copied next to the mod DLL. -->

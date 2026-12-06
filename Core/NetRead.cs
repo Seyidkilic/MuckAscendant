@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>A mod message that is too short, out of range or from a different protocol version.</summary>
     public sealed class NetFormatException : Exception

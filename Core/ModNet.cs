@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>Messages of this mod. Values are part of the protocol: append only.</summary>
     public enum NetOp
@@ -228,7 +228,7 @@ namespace MuckIlkMod.Core
             Request(NetOp.Hello, p =>
             {
                 p.Write(Protocol);
-                p.Write(KatanaPlugin.Version);
+                p.Write(AscendantPlugin.Version);
             });
         }
 
@@ -242,8 +242,8 @@ namespace MuckIlkMod.Core
             {
                 string name = player != null ? player.username : "Player " + sender;
                 Log.Info(name + " joined with Muck Ascendant " + version + " (protocol " + protocol + ").");
-                if (version != KatanaPlugin.Version)
-                    Log.Warn(name + " uses Muck Ascendant " + version + ", the host " + KatanaPlugin.Version + ". Everyone should use the same version.");
+                if (version != AscendantPlugin.Version)
+                    Log.Warn(name + " uses Muck Ascendant " + version + ", the host " + AscendantPlugin.Version + ". Everyone should use the same version.");
             }
             if (PeerReady == null) return;
             foreach (Delegate step in PeerReady.GetInvocationList())

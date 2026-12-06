@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>"Pick one of three" powerup window, used by loot chests (see <see cref="ChestChoices"/>) and by the Void Heart.</summary>
     public sealed class PerkChoiceUI : MonoBehaviour
@@ -13,7 +13,7 @@ namespace MuckIlkMod.UI
         private const float OpenDelay = 0.35f;
 
         private readonly List<Powerup> choices = new List<Powerup>();
-        private readonly GUIContent[] buttons = { new GUIContent("Seç (1)"), new GUIContent("Seç (2)"), new GUIContent("Seç (3)") };
+        private readonly GUIContent[] buttons = { new GUIContent("Select [1]"), new GUIContent("Select [2]"), new GUIContent("Select [3]") };
         private string title;
         private Action<Powerup> onChosen;
         private Action onCancelled;

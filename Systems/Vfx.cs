@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>
     /// All particles, rings, beams and light flashes of the mod. Two shared particle systems and fixed pools are used for
@@ -53,7 +53,7 @@ namespace MuckIlkMod.Systems
         {
             get
             {
-                if (lineSolid == null) lineSolid = new Material(AlphaBlend) { name = "MuckIlkMod_line", hideFlags = HideFlags.HideAndDontSave, mainTexture = Texture2D.whiteTexture };
+                if (lineSolid == null) lineSolid = new Material(AlphaBlend) { name = "MuckAscendant_line", hideFlags = HideFlags.HideAndDontSave, mainTexture = Texture2D.whiteTexture };
                 return lineSolid;
             }
         }
@@ -85,7 +85,7 @@ namespace MuckIlkMod.Systems
         private static void EnsureMaterials()
         {
             if (additive != null) return;
-            softDot = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = "MuckIlkMod_dot", wrapMode = TextureWrapMode.Clamp };
+            softDot = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = "MuckAscendant_dot", wrapMode = TextureWrapMode.Clamp };
             var pixels = new Color[64 * 64];
             for (int y = 0; y < 64; y++)
                 for (int x = 0; x < 64; x++)
@@ -97,8 +97,8 @@ namespace MuckIlkMod.Systems
             softDot.Apply(true, true);
 
             Shader sprites = Shader.Find("Sprites/Default");
-            additive = new Material(Shader.Find("Legacy Shaders/Particles/Additive") ?? sprites) { name = "MuckIlkMod_additive", mainTexture = softDot };
-            alphaBlend = new Material(sprites) { name = "MuckIlkMod_alpha", mainTexture = softDot };
+            additive = new Material(Shader.Find("Legacy Shaders/Particles/Additive") ?? sprites) { name = "MuckAscendant_additive", mainTexture = softDot };
+            alphaBlend = new Material(sprites) { name = "MuckAscendant_alpha", mainTexture = softDot };
             softDot.hideFlags = additive.hideFlags = alphaBlend.hideFlags = HideFlags.HideAndDontSave;
         }
 

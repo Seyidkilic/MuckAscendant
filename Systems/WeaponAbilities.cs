@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Bosses;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.UI;
+using MuckAscendant.Bosses;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>Right-click abilities of the legendary weapons and the two consumables, and the Scepter's ranged attack.</summary>
     public sealed class WeaponAbilities : MonoBehaviour

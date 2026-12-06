@@ -1,10 +1,10 @@
 using HarmonyLib;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>
     /// Astral full set. Aegis: a hit triggers a nova and a temporary shield that already absorbs that hit.

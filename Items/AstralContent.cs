@@ -1,7 +1,7 @@
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>
     /// The end-game tier above Phasium.

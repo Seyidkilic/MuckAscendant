@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     public sealed class ArmorPieceDef
     {

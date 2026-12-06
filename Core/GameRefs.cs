@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>Layer ids, typed accessors for private game members and small world queries shared by all systems.</summary>
     public static class GameRefs

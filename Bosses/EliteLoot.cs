@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.Systems;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.Systems;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Bosses
+namespace MuckAscendant.Bosses
 {
     /// <summary>One line of an archetype's drop table.</summary>
     public sealed class EliteDrop

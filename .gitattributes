@@ -1,0 +1,24 @@
+# Normalize text to LF in the repository; check source files out with Windows line endings.
+* text=auto
+
+*.cs          text eol=crlf
+*.csproj      text eol=crlf
+*.sln         text eol=crlf
+*.props       text eol=crlf
+*.targets     text eol=crlf
+*.md          text eol=crlf
+*.json        text eol=crlf
+*.xml         text eol=crlf
+*.cfg         text eol=crlf
+.gitignore    text eol=crlf
+.gitattributes text eol=crlf
+LICENSE       text eol=crlf
+*.sh          text eol=lf
+
+# Binary content: never touch line endings or diff as text.
+Assets/ascendantbundle binary
+*.dll  binary
+*.zip  binary
+*.png  binary
+*.jpg  binary
+*.ico  binary

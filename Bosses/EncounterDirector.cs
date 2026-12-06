@@ -1,8 +1,8 @@
-using MuckIlkMod.Core;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Bosses
+namespace MuckAscendant.Bosses
 {
     /// <summary>Host-side schedule: beacon shrines at the start, archetype raids and rare night-time archetypes later.</summary>
     public sealed class EncounterDirector : MonoBehaviour

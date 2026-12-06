@@ -1,7 +1,7 @@
 using System;
 using BepInEx.Logging;
 
-namespace MuckIlkMod.Core
+namespace MuckAscendant.Core
 {
     /// <summary>Central logger. Everything the mod prints goes through BepInEx's own log source.</summary>
     public static class Log

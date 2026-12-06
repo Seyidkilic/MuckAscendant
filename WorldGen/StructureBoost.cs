@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.WorldGen
+namespace MuckAscendant.WorldGen
 {
     /// <summary>
     /// Raises the number of boss shrines, battle shrines and loot chests on the map. Any spawner that contains a

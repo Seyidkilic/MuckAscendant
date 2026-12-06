@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>Shared colours and the simple models used when the embedded bundle cannot be read.</summary>
     public static class FallbackModels

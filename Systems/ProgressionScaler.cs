@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>
     /// Host-side difficulty on top of the game's own curve. Health, damage and loot grow with the days that have passed

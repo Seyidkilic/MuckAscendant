@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>
     /// Builds flat-shaded low-poly meshes in the game's art style. Every face points at one cell of a small palette

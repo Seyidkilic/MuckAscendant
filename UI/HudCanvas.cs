@@ -1,10 +1,10 @@
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>
     /// Root of this mod's on-screen elements. It lives in the match scene (so it disappears with it), uses the game's
@@ -25,7 +25,7 @@ namespace MuckIlkMod.UI
         {
             if (instance != null) return instance;
             if (BossUI.Instance == null) return null;
-            var go = new GameObject("MuckIlkMod HUD", typeof(RectTransform));
+            var go = new GameObject("MuckAscendant HUD", typeof(RectTransform));
             instance = go.AddComponent<HudCanvas>();
             instance.Build();
             return instance;

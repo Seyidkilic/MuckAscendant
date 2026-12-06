@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>
     /// Three legendary charms. They are real powerups (they stack, show in the powerup bar and drop as orbs) but never
@@ -34,7 +34,7 @@ namespace MuckIlkMod.Items
 
         private static void CreateAll()
         {
-            PhoenixEmber = Create("Phoenix Ember", "Survive a killing blow and erupt in flames. Recharges over time, faster with more.", AstralModels.PhoenixEmber(), new Color(0.22f, 0.04f, 0.02f));
+            PhoenixEmber = Create("Phoenix Ember", "Survive a killing blow and erupt in flames. Recharges over time; extra charms recharge it faster.", AstralModels.PhoenixEmber(), new Color(0.22f, 0.04f, 0.02f));
             VoidSiphon = Create("Void Siphon", "Kills heal you and shorten your ability cooldowns.", AstralModels.VoidSiphon(), FallbackModels.Outline);
             StarlightPrism = Create("Starlight Prism", "Critical hits launch a star at another enemy nearby.", AstralModels.StarlightPrism(), FallbackModels.Outline);
         }

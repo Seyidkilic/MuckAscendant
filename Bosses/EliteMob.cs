@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using MuckIlkMod.Core;
-using MuckIlkMod.Systems;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.Systems;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Bosses
+namespace MuckAscendant.Bosses
 {
     /// <summary>Turns a normal monster into an archetype: look, size, damage, boss bar and drops. Exists on every client.</summary>
     public sealed class EliteMob : MonoBehaviour

@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.Systems;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.Systems;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Bosses
+namespace MuckAscendant.Bosses
 {
     /// <summary>Values are sent over the network: append only.</summary>
     public enum HazardKind

@@ -1,8 +1,8 @@
-using MuckIlkMod.Core;
-using MuckIlkMod.UI;
+using MuckAscendant.Core;
+using MuckAscendant.UI;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>Values are sent over the network: append only.</summary>
     public enum PlayerFxKind

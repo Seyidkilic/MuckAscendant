@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Items
+namespace MuckAscendant.Items
 {
     /// <summary>
     /// Creates inventory icons at runtime: a small software renderer draws the item's own model with an outline

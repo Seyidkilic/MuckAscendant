@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     /// <summary>Plays the game's own sound clips, looked up once by name, through a fixed pool of audio sources.</summary>
     public sealed class Sfx : MonoBehaviour

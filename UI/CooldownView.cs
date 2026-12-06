@@ -1,12 +1,12 @@
 using System.Globalization;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
-using MuckIlkMod.Systems;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
+using MuckAscendant.Systems;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace MuckIlkMod.UI
+namespace MuckAscendant.UI
 {
     /// <summary>
     /// Round ability icons at the bottom centre: the held weapon's ability, the Astral set bonus and the Phoenix Ember.

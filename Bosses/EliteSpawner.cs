@@ -1,9 +1,9 @@
 using System;
 using HarmonyLib;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Bosses
+namespace MuckAscendant.Bosses
 {
     /// <summary>
     /// Spawns archetypes through the game's own mob packets. What the mob is travels inside the "guardianType" number,

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using MuckIlkMod.Core;
-using MuckIlkMod.Items;
+using MuckAscendant.Core;
+using MuckAscendant.Items;
 using UnityEngine;
 
-namespace MuckIlkMod.Systems
+namespace MuckAscendant.Systems
 {
     public enum ProjectileKind { Wave, VoidBolt, StormOrb }
 

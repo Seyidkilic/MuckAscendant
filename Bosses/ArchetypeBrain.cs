@@ -1,8 +1,8 @@
 using System.Collections;
-using MuckIlkMod.Core;
+using MuckAscendant.Core;
 using UnityEngine;
 
-namespace MuckIlkMod.Bosses
+namespace MuckAscendant.Bosses
 {
     /// <summary>
     /// Special attacks of an archetype, on top of the base monster's own walking and melee. Runs on the host only;
