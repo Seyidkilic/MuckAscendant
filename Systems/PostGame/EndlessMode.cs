@@ -104,7 +104,8 @@ namespace MuckAscendant.Systems.PostGame
             }
             else
             {
-                Ascension = Mathf.Min(Ascension + 1, ModConfig.MaxAscension.Value);
+                // A save may hold an ascension above the current cap (the cap was lowered since): never go down.
+                Ascension = Mathf.Max(Ascension, Mathf.Min(Ascension + 1, ModConfig.MaxAscension.Value));
                 Log.Info("Ascension " + Ascension + " (" + reason + ").");
                 ServerSend.SendChatMessage(-1, "", "<color=#5cf2d9>Ascension " + Numeral(Ascension) + "<color=white> - " + reason + ".");
                 Banners.Everyone("Ascension " + Numeral(Ascension), reason, accent, 5f);
@@ -198,8 +199,11 @@ namespace MuckAscendant.Systems.PostGame
         private static JsonObject Capture()
         {
             var data = new JsonObject();
-            if (loadedData != null)
-                foreach (KeyValuePair<string, JsonNode> entry in loadedData.Entries) data.Set(entry.Key, entry.Value);
+            CopyInto(data, loadedData);
+            // Ender Bob's record is merged the same way, so fields a newer version wrote inside it survive as well.
+            var ender = new JsonObject();
+            CopyInto(ender, loadedData != null ? loadedData.Obj("enderBob") : null);
+            CopyInto(ender, EnderBob.CaptureSave());
             data.Set("version", DataVersion)
                 .Set("endless", Active)
                 .Set("ascension", Ascension)
@@ -207,8 +211,14 @@ namespace MuckAscendant.Systems.PostGame
                 .Set("voyages", Voyages)
                 .Set("bobSlain", BobSlain)
                 .Set("enderBobSlain", EnderBobSlain)
-                .Set("enderBob", EnderBob.CaptureSave());
+                .Set("enderBob", ender);
             return data;
+        }
+
+        private static void CopyInto(JsonObject target, JsonObject source)
+        {
+            if (source == null) return;
+            foreach (KeyValuePair<string, JsonNode> entry in source.Entries) target.Set(entry.Key, entry.Value);
         }
 
         private static void Restore(JsonObject data)

@@ -23,6 +23,8 @@ namespace MuckAscendant.Systems
         private const string Command = "ascendant_debug";
         private const float PanelWidth = 560f;
 
+        private static readonly AccessTools.FieldRef<Boat, Component[]> boatRepairs = GameRefs.Field<Boat, Component[]>("repairs");
+
         private static DebugTools instance;
         private static bool dayWasChanged;
 
@@ -50,12 +52,27 @@ namespace MuckAscendant.Systems
         {
             if (!ModConfig.DebugToolsEnabled.Value) return;
             if (invulnerable) StatusEffects.Protect(0.5f);
+            // A choice or charm window takes over the screen and Escape: the panel steps aside instead of overlapping.
+            if (open && OtherWindowOpen)
+            {
+                Toggle();
+                return;
+            }
             if (Input.GetKeyDown(ModConfig.DebugKey.Value) || (open && Input.GetKeyDown(KeyCode.Escape))) Toggle();
             if (!open) return;
             ModalLock.FreeCursor();
             if (Time.unscaledTime < nextInfo) return;
             nextInfo = Time.unscaledTime + 0.5f;
             info = Describe();
+        }
+
+        private static bool OtherWindowOpen
+        {
+            get
+            {
+                return ChoiceWindow.Instance != null && ChoiceWindow.Instance.IsOpen
+                    || PerkChoiceUI.Instance != null && PerkChoiceUI.Instance.IsOpen;
+            }
         }
 
         public static void Toggle()
@@ -104,6 +121,116 @@ namespace MuckAscendant.Systems
             Give(EnderContent.EnderScale, 20);
             Give(EnderContent.AbyssalHorn, 2);
             Give(EnderContent.Wyrmfang, 1);
+        }
+
+        // ---------------------------------------------------------------- post-game actions (each returns a chat line)
+
+        /// <summary>
+        /// Marks and finds the ship, then repairs every part through the game's own repair (the host's half of an
+        /// interaction, sent to every player) without taking materials. The host's ship check then raises the wheel.
+        /// </summary>
+        private static string ReadyShip()
+        {
+            Boat boat = Boat.Instance;
+            if (boat == null) return "There is no ship on this island.";
+            if (boat.status == Boat.BoatStatus.LeftIsland) return "The ship is already at sea.";
+            if (boat.status == Boat.BoatStatus.Hidden)
+            {
+                boat.MarkShip();
+                ClientSend.SendShipStatus(Boat.BoatPackets.MarkShip, -1);
+            }
+            if (boat.status == Boat.BoatStatus.Marked)
+            {
+                boat.FindShip();
+                ClientSend.SendShipStatus(Boat.BoatPackets.FindShip, -1);
+            }
+            int repaired = 0;
+            Component[] parts = boatRepairs != null ? boatRepairs(boat) : null;
+            if (parts != null)
+                foreach (Component part in parts)
+                {
+                    var repair = part as RepairInteract;
+                    if (repair == null) continue;           // already repaired (the game destroys the component)
+                    int id = repair.GetId();
+                    repair.ServerExecute(-1);
+                    repair.AllExecute();
+                    ServerSend.Interact(id, -1);            // -1: nobody pays the materials
+                    repaired++;
+                }
+            if (repaired > 0) Log.Info("Test tools: " + repaired + " ship part(s) repaired.");
+            if (Voyage.WheelReady) return "The ship is ready to sail.";
+            return repaired > 0 ? repaired + " ship part(s) repaired. The wheel rises in a moment." : "The ship is found; the wheel rises in a moment.";
+        }
+
+        private static string ToShip()
+        {
+            Boat boat = Boat.Instance;
+            PlayerMovement movement = PlayerMovement.Instance;
+            if (boat == null || movement == null) return "There is no ship on this island.";
+            Vector3 deck = boat.wheel != null ? boat.wheel.transform.position + Vector3.up * 2.5f : boat.transform.position + Vector3.up * 6f;
+            Rigidbody body = movement.GetRb();
+            if (body != null)
+            {
+                body.velocity = Vector3.zero;
+                body.position = deck;
+            }
+            movement.transform.position = deck;
+            return "On deck.";
+        }
+
+        private static string SetSail()
+        {
+            string reason = Voyage.ForceSail();
+            return reason != null ? "Cannot sail: " + reason + "." : "The ship sets sail.";
+        }
+
+        /// <summary>Kills the Void Sovereign, Ender Bob or Bob outright, unless the boss is between phases.</summary>
+        private static string KillBoss()
+        {
+            EliteMob elite = RaidBoss.Current;
+            if (elite == null) elite = EnderBob.Current;
+            if (elite != null && elite.Hitable != null && elite.Hitable.hp > 0)
+            {
+                if (EliteMob.IsImmune(elite)) return elite.Def.Name + " is immune right now. Try again in a moment.";
+                Strike(elite.Hitable, elite.Hitable.hp);
+                return elite.Def.Name + " slain.";
+            }
+            Dragon dragon = Dragon.Instance;
+            Mob mob = dragon != null ? dragon.transform.root.GetComponent<Mob>() : null;
+            HitableMob bob = mob != null ? mob.hitable as HitableMob : null;
+            if (bob == null || bob.hp <= 0) return "No Void Sovereign, Ender Bob or Bob is alive.";
+            Strike(bob, bob.hp);
+            return "Bob slain.";
+        }
+
+        private static string Omen()
+        {
+            if (!EndlessMode.Active) EndlessMode.Ascend("Test panel");
+            string reason = EnderBob.ForceOmen();
+            return reason != null ? "No omen: " + reason + "." : "Ender Bob comes at the next nightfall.";
+        }
+
+        private static string SaveNow()
+        {
+            string reason = SaveSession.RequestSave(false);
+            return reason != null ? "Cannot save: " + reason + "." : "Saving the match...";
+        }
+
+        private static string ShipStatus()
+        {
+            Boat boat = Boat.Instance;
+            if (boat == null) return "Ship: none";
+            int total = 0, repaired = 0;
+            Component[] parts = boatRepairs != null ? boatRepairs(boat) : null;
+            if (parts != null)
+                foreach (Component part in parts)
+                {
+                    if (ReferenceEquals(part, null)) continue;
+                    total++;
+                    if (part == null) repaired++;
+                }
+            return "Ship: " + boat.status + "   parts " + repaired + " / " + total + "   wheel " + (Voyage.WheelReady ? "ready" : "not ready")
+                + "   aboard " + Voyage.PlayersAboard + " / " + Voyage.PlayersInLobby + (EnderBob.OmenPending ? "   omen pending" : "");
         }
 
         private static void DamageRaidBoss()
@@ -206,6 +333,7 @@ namespace MuckAscendant.Systems
                 .Append("   crystals ").Append(AstralOre.CountNodes()).Append('\n');
             text.Append("Post-game: ").Append(EndlessMode.Active ? "Endless, ascension " + EndlessMode.Ascension : "not started")
                 .Append("   voyage ").Append(EndlessMode.Phase).Append("   Ender Bob ").Append(EnderBob.State).Append('\n');
+            text.Append(ShipStatus()).Append('\n');
             foreach (EliteMob elite in EliteMob.Living)
                 if (elite != null && elite.Hitable != null)
                     text.Append("  ").Append(elite.Def.Name).Append("  ").Append(elite.Hitable.hp).Append(" / ").Append(elite.Hitable.maxHp).Append('\n');
@@ -245,10 +373,19 @@ namespace MuckAscendant.Systems
             Button("Kill enemies", KillEnemies);
             GUILayout.EndHorizontal();
 
+            GUILayout.Label("Post-game", header);
+            GUILayout.BeginHorizontal();
+            Button("Ready ship", () => Say(ReadyShip()));
+            Button("To ship", () => Say(ToShip()));
+            Button("Set sail", () => Say(SetSail()));
+            Button("Kill boss", () => Say(KillBoss()));
+            GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             Button("Ascend", () => EndlessMode.Ascend("Test panel"));
             Button("Ender Bob", () => SummonEnderBob());
+            Button("Omen", () => Say(Omen()));
             Button("Ender items", GiveEnderItems);
+            Button("Save now", () => Say(SaveNow()));
             GUILayout.EndHorizontal();
 
             GUILayout.Label("Gear (dropped at your feet)", header);
@@ -348,12 +485,26 @@ namespace MuckAscendant.Systems
                 EndlessMode.Ascend("Test command");
                 Say("Ascension " + EndlessMode.Ascension + ".");
             }
+            else if (verb == "ship")
+            {
+                if (argument == "deck") Say(ToShip());
+                else if (argument == "status") Say(ShipStatus());
+                else Say(ReadyShip());
+            }
+            else if (verb == "sail") Say(SetSail());
+            else if (verb == "kill") Say(KillBoss());
+            else if (verb == "omen") Say(Omen());
+            else if (verb == "save") Say(SaveNow());
             else if (verb == "info")
             {
                 // One message per line, because the chat cuts long messages off.
                 foreach (string line in instance.Describe().Split('\n')) Say(line);
             }
-            else Say("/" + Command + " [boss <name> | gear | day <n> | ascend | info]");
+            else
+            {
+                Say("/" + Command + " [boss <name> | gear | day <n> | ascend | info]");
+                Say("/" + Command + " [ship [deck | status] | sail | kill | omen | save]");
+            }
         }
 
         private static void Say(string message)

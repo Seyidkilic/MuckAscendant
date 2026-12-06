@@ -11,6 +11,22 @@ namespace MuckAscendant.UI
         private bool shown;
         private GUIStyle style, detailStyle;
 
+        private void Awake()
+        {
+            Session.Starting += ResetShown;
+            Session.Ended += ResetShown;
+        }
+
+        private void OnDestroy()
+        {
+            Session.Starting -= ResetShown;
+            Session.Ended -= ResetShown;
+        }
+
+        // A match left (or a new one started) mid-restore must not carry the overlay over. The input lock itself is
+        // dropped by ModalLock on the same events, so it is not released here: that would lock the menu's cursor.
+        private void ResetShown() { shown = false; }
+
         private void Update()
         {
             bool wanted = Session.InGame && SaveSession.Restoring;

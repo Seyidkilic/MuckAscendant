@@ -221,6 +221,27 @@ namespace MuckAscendant.Bosses
             Summon();
         }
 
+        /// <summary>
+        /// Test tools (host): the omen of a natural arrival, now. Ender Bob then comes at the next nightfall through the
+        /// usual schedule (at once if it is already night). Returns why it cannot, or null.
+        /// </summary>
+        public static string ForceOmen()
+        {
+            if (!LocalClient.serverOwner || instance == null || !Session.InGame) return "Not in a match";
+            if (!EndlessMode.Active) return "Ender Bob only answers in Endless Ascendant Mode";
+            if (Active) return "Ender Bob is already here";
+            if (duskPending) return "The omen has already been seen today";
+            duskPending = true;
+            lastDay = Mathf.Max(lastDay, Session.Day);
+            Log.Info("Test tools: Ender Bob omen on day " + Session.Day + ".");
+            ServerSend.SendChatMessage(-1, "", "<color=#1fb8a8>The tide is wrong today. <color=white>Ender Bob will come for the ship at nightfall...");
+            Banners.Everyone("An Omen", "Ender Bob comes at nightfall", Abyss, 6f);
+            return null;
+        }
+
+        /// <summary>Test tools: true while an omen waits for nightfall.</summary>
+        public static bool OmenPending { get { return duskPending; } }
+
         // ---------------------------------------------------------------- save (host, inside extensions.postGame)
 
         public static JsonObject CaptureSave()

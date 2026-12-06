@@ -65,7 +65,7 @@ namespace MuckAscendant.Systems.PostGame
 
         private static int MyId { get { return LocalClient.instance != null ? LocalClient.instance.myId : -1; } }
 
-        private static int PlayersAboard
+        public static int PlayersAboard
         {
             get
             {
@@ -74,9 +74,9 @@ namespace MuckAscendant.Systems.PostGame
             }
         }
 
-        private static int PlayersInLobby { get { return GameManager.instance != null ? GameManager.instance.GetPlayersInLobby() : 1; } }
+        public static int PlayersInLobby { get { return GameManager.instance != null ? GameManager.instance.GetPlayersInLobby() : 1; } }
 
-        private static bool WheelReady
+        public static bool WheelReady
         {
             get
             {
@@ -160,6 +160,24 @@ namespace MuckAscendant.Systems.PostGame
             ClientSend.Interact(wheelInteract(boat).GetId());
         }
 
+        /// <summary>
+        /// Test tools (host): leaves the island at once through the game's own leave, without waiting for every player
+        /// to be aboard. Returns why it cannot, or null.
+        /// </summary>
+        public static string ForceSail()
+        {
+            Boat boat = Boat.Instance;
+            if (!Session.IsHost || !Session.InGame) return "Only the host can sail, and only during a match";
+            if (boat == null) return "There is no ship on this island";
+            if (EndlessMode.Phase != VoyagePhase.Ashore || boat.status == Boat.BoatStatus.LeftIsland) return "The ship is already at sea";
+            if (!WheelReady) return "The ship is not repaired yet (use Ready ship first)";
+            if (EnderBob.Active) return "Ender Bob bars the way";
+            if (ChoiceWindow.Instance != null) ChoiceWindow.Instance.Cancel();
+            Log.Info("Test tools: set sail (ascension " + EndlessMode.Ascension + ", " + PlayersAboard + "/" + PlayersInLobby + " aboard).");
+            ClientSend.Interact(wheelInteract(boat).GetId());
+            return null;
+        }
+
         private static void StayAndAscend(int sender)
         {
             if (EndlessMode.Active || EndlessMode.Phase != VoyagePhase.Ashore || !WheelReady) return;
@@ -212,7 +230,7 @@ namespace MuckAscendant.Systems.PostGame
                 {
                     Heading = "Return to Muck",
                     Description = "The sea recedes and the island rises again. Fallen friends return.\n\n"
-                        + "Continue in Endless Ascendant Mode at Ascension " + EndlessMode.Numeral(Mathf.Min(next, ModConfig.MaxAscension.Value)) + ". Ender Bob awaits.",
+                        + "Continue in Endless Ascendant Mode at Ascension " + EndlessMode.Numeral(Mathf.Max(EndlessMode.Ascension, Mathf.Min(next, ModConfig.MaxAscension.Value))) + ". Ender Bob awaits.",
                     Accent = sea,
                     Chosen = () => SendChoice(VoyageChoice.ReturnToMuck)
                 },
@@ -224,7 +242,15 @@ namespace MuckAscendant.Systems.PostGame
                     Chosen = () => SendChoice(VoyageChoice.SailHome)
                 }
             };
-            if (ChoiceWindow.Instance.Show("Bob Has Fallen", "The sea is calm. Where does the voyage lead?", options, false)) decisionAt = -1f;
+            // The window cannot be dismissed by the host, but it can still be closed from outside (the match state
+            // changing, another system cancelling it). The decision is then offered again instead of being lost.
+            if (ChoiceWindow.Instance.Show("Bob Has Fallen", "The sea is calm. Where does the voyage lead?", options, false, OnDecisionCancelled))
+                decisionAt = -1f;
+        }
+
+        private static void OnDecisionCancelled()
+        {
+            if (Session.IsHost && EndlessMode.Phase == VoyagePhase.Deciding) decisionAt = Time.unscaledTime + 1.5f;
         }
 
         /// <summary>Host: Bob died at sea. Returns true when the post-game takes over from the game's victory.</summary>
