@@ -27,3 +27,6 @@ Desktop.ini
 
 # Local backup of the 2.0.0 sources
 original_source_v2.0.0.zip
+
+# Thunderstore package output
+release/

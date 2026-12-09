@@ -15,8 +15,9 @@ using UnityEngine;
 namespace MuckAscendant.Systems
 {
     /// <summary>
-    /// Testing panel (F8 or /ascendant_debug). Off unless enabled in MuckAscendant.cfg, and usable by the host only, so it can
-    /// never be used to cheat in somebody else's lobby.
+    /// The F8 panel. Every player sees the world code there, can enter it by hand and can save their progress. The test
+    /// tools below it (also /ascendant_debug) are off unless enabled in MuckAscendant.cfg, and usable by the host only, so
+    /// they can never be used to cheat in somebody else's lobby.
     /// </summary>
     public sealed class DebugTools : MonoBehaviour
     {
@@ -32,7 +33,8 @@ namespace MuckAscendant.Systems
         private bool open, invulnerable;
         private string info = "";
         private float nextInfo;
-        private GUIStyle box, header, label, button;
+        private GUIStyle box, header, label, button, codeStyle, field;
+        private string codeInput = "", codeMessage = "";
 
         private void Awake()
         {
@@ -48,10 +50,12 @@ namespace MuckAscendant.Systems
 
         private static bool Allowed { get { return ModConfig.DebugToolsEnabled.Value && Session.IsHost && Session.InGame; } }
 
+        /// <summary>The panel itself (world code) is open to every player in a match.</summary>
+        private static bool CanOpen { get { return Session.InGame; } }
+
         private void Update()
         {
-            if (!ModConfig.DebugToolsEnabled.Value) return;
-            if (invulnerable) StatusEffects.Protect(0.5f);
+            if (invulnerable && Allowed) StatusEffects.Protect(0.5f);
             // A choice or charm window takes over the screen and Escape: the panel steps aside instead of overlapping.
             if (open && OtherWindowOpen)
             {
@@ -63,7 +67,7 @@ namespace MuckAscendant.Systems
             ModalLock.FreeCursor();
             if (Time.unscaledTime < nextInfo) return;
             nextInfo = Time.unscaledTime + 0.5f;
-            info = Describe();
+            info = Allowed ? Describe() : "";
         }
 
         private static bool OtherWindowOpen
@@ -84,9 +88,11 @@ namespace MuckAscendant.Systems
                 ModalLock.Release(instance);
                 return;
             }
-            if (!Allowed || ModalLock.IsOpen) return;
+            if (!CanOpen || ModalLock.IsOpen) return;
             instance.open = true;
             instance.nextInfo = 0f;
+            if (instance.codeInput.Length == 0 && WorldCode.Active != null) instance.codeInput = WorldCode.Active;
+            instance.codeMessage = "";
             ModalLock.Acquire(instance, false);
         }
 
@@ -214,6 +220,30 @@ namespace MuckAscendant.Systems
         {
             string reason = SaveSession.RequestSave(false);
             return reason != null ? "Cannot save: " + reason + "." : "Saving the match...";
+        }
+
+        /// <summary>Writes the local progress file; the host also saves the world when it can.</summary>
+        private static string SaveProgress()
+        {
+            string local = ClientSaves.SaveNow();
+            if (!Session.IsHost) return local;
+            string blocked = SaveSession.RequestSave(false);
+            return local + (blocked == null ? " Saving the world..." : " World not saved: " + blocked + ".");
+        }
+
+        private void DrawWorldCode()
+        {
+            GUILayout.Label("World Code", header);
+            GUILayout.Label(WorldCode.Active ?? "------", codeStyle);
+            GUILayout.Label(WorldCode.Active == null
+                ? "Waiting for the host's World Code line. You can also enter the code below."
+                : ClientSaves.Status ?? "", label);
+            GUILayout.BeginHorizontal();
+            codeInput = WorldCode.Clean(GUILayout.TextField(codeInput ?? "", WorldCode.Length, field, GUILayout.Width(150f), GUILayout.Height(34f)));
+            Button("Apply Code", () => codeMessage = WorldCode.ApplyManual(codeInput));
+            Button("Save Now", () => codeMessage = SaveProgress());
+            GUILayout.EndHorizontal();
+            if (!string.IsNullOrEmpty(codeMessage)) GUILayout.Label(codeMessage, label);
         }
 
         private static string ShipStatus()
@@ -348,7 +378,7 @@ namespace MuckAscendant.Systems
         private void OnGUI()
         {
             if (!open) return;
-            if (!Allowed)
+            if (!CanOpen)
             {
                 Toggle();
                 return;
@@ -357,8 +387,17 @@ namespace MuckAscendant.Systems
             float scale = Screen.height / 1080f;
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            GUILayout.BeginArea(new Rect(30f, 60f, PanelWidth, 960f), box);
-            GUILayout.Label("Muck Ascendant " + AscendantPlugin.Version + " - test panel", header);
+            bool tools = Allowed;
+            GUILayout.BeginArea(new Rect(30f, 60f, PanelWidth, tools ? 1000f : 330f), box);
+            GUILayout.Label("Muck Ascendant " + AscendantPlugin.Version + (tools ? " - test panel" : ""), header);
+            DrawWorldCode();
+            if (!tools)
+            {
+                GUILayout.Label("Close: " + ModConfig.DebugKey.Value + " or Esc.", label);
+                GUILayout.EndArea();
+                GUI.matrix = previous;
+                return;
+            }
             GUILayout.Label(info, label);
 
             GUILayout.Label("Bosses", header);
@@ -443,6 +482,8 @@ namespace MuckAscendant.Systems
             header = new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.55f, 0.92f, 1f) }, margin = new RectOffset(0, 0, 10, 4) };
             label = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, normal = { textColor = new Color(0.92f, 0.92f, 0.96f) } };
             button = new GUIStyle(GUI.skin.button) { fontSize = 15 };
+            codeStyle = new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.85f, 0.4f) } };
+            field = new GUIStyle(GUI.skin.textField) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
         }
 
         // ---------------------------------------------------------------- chat command

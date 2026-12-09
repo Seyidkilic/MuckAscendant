@@ -21,7 +21,7 @@ namespace MuckAscendant.Core
     {
         public const string Guid = "com.seyidkilic.muckascendant";
         public const string Name = "Muck Ascendant";
-        public const string Version = "4.0.0";
+        public const string Version = "4.1.0";
 
         /// <summary>GUID used up to 3.5.0.</summary>
         public const string LegacyGuid = "com.kyzanaa.muckkatana";
@@ -61,6 +61,8 @@ namespace MuckAscendant.Core
             SaveTransfer.Init();
             WorldState.Init();
             SaveSession.Init();
+            WorldCode.Init();
+            ClientSaves.Init();
             EndlessMode.Init();
             Voyage.Init();
             EnderBob.Init();
@@ -89,6 +91,7 @@ namespace MuckAscendant.Core
             host.AddComponent<EncounterDirector>();
             host.AddComponent<ModNetDriver>();
             host.AddComponent<SaveSession>();
+            host.AddComponent<ClientSaves>();
             host.AddComponent<SaveMenu>();
             host.AddComponent<RestoreOverlay>();
             host.AddComponent<ChoiceWindow>();

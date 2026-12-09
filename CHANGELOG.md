@@ -1,0 +1,39 @@
+# Changelog
+
+## v4.1.0
+
+- World codes: every world has a 6-character `XXX000` code (3 letters A-Z and 3 digits, for example `CAG881`). It is
+  stored in the host's world save, a new world gets a fresh code, and the host announces it as a plain chat line
+  `World Code: CAG881` that every player's game picks up automatically.
+- Client-side save persistence: every player keeps their own inventory and hotbar, armor, powerup stacks (vanilla and
+  Muck Ascendant), health, shield, hunger and stamina in `BepInEx/config/MuckAscendant/ClientSaves/<WorldCode>.json`.
+  Items and powerups are stored by key and name next to their id, so mod items resolve reliably.
+- The progress file is written on every world save, every `ClientAutoSaveSeconds` (default 30) and when a player
+  leaves the match or quits the game.
+- Automatic post-spawn restore: `ClientRestoreDelaySeconds` (default 3) after spawning, inventory, hotbar, armor and
+  powerups are restored once per match, max health and shield are recalculated and the powerup bar is refreshed. The
+  host's own powerup tracking follows the restored stacks.
+- F8 panel for every player: shows the active world code, with a 6-character input, Apply Code and Save Now. The test
+  tools stay host-only.
+- The Continue menu shows each save's world code.
+- Every player in a lobby should use v4.1.0 (the mod protocol is unchanged at 4).
+
+**Note on multiplayer saves:** I couldn't pinpoint the exact root cause behind the multiplayer save reset issue in
+earlier versions, so in v4.1.0 I switched to this new client-side save system built on 6-character `XXX000` world
+codes: every player now keeps their own progress on their own PC, keyed by the world's code. If you run into any bugs
+or issues, please reach out to me directly through GitHub Issues
+(https://github.com/Seyidkilic/MuckAscendant/issues).
+
+## v4.0.0
+
+- Save and load system: Save Game and Save & Quit to Menu for the host, a Continue menu, and a daily auto-save.
+- Post-game: Endless Ascendant Mode and the Ender Bob boss.
+- Mod protocol bumped to 4. Every player in a lobby needs v4.0.0.
+- Plugin identity and files renamed to MuckAscendant (MuckAscendant.dll, embedded ascendantbundle).
+- Post-game fixes and host-only post-game test tools.
+
+Full details: docs/PATCH_NOTES_4.0.0.md in the repository.
+
+## v3.5.0
+
+- Full multiplayer sync, client chest choices, and stability fixes. See docs/PATCH_NOTES_3.5.0.md.

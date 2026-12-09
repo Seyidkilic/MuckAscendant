@@ -196,6 +196,42 @@ namespace MuckAscendant.Core
             }
         }
 
+        /// <summary>
+        /// Host only: shows a plain system line in one player's chat through the game's own chat message (packet
+        /// <see cref="GameChatPacket"/>), so even players without this mod see it. The game sends chat on the unreliable
+        /// channel; this goes on the reliable one, so the line is never lost. On the host itself it is appended directly.
+        /// </summary>
+        public static bool SendChatLine(int clientId, string text)
+        {
+            if (!LocalClient.serverOwner || LocalClient.instance == null || string.IsNullOrEmpty(text)) return false;
+            if (clientId == MyId)
+            {
+                if (ChatBox.Instance == null) return false;
+                ChatBox.Instance.AppendMessage(-1, text, "");
+                return true;
+            }
+            if (PlayerOf(clientId) == null || sendToClient == null) return false;
+            using (var packet = new Packet(GameChatPacket))
+            {
+                packet.Write(-1);       // from: the server
+                packet.Write("");       // no user name
+                packet.Write(text);
+                try
+                {
+                    sendToClient(clientId, packet);
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    Log.Limited("Chat line", "Chat line to player " + clientId + " failed: " + e.Message, true);
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>The game's server-to-client chat packet id (ServerSend.SendChatMessage).</summary>
+        public const int GameChatPacket = 40;
+
         private static bool Send(int clientId, NetOp op, Packet packet)
         {
             // The game copies the packet before adding the length, so the same packet can go to several players.

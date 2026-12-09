@@ -40,12 +40,43 @@ namespace MuckAscendant.Systems.Save
             record.Set("pos", SaveKeys.Vector(movement.transform.position));
             if (movement.playerCam != null) record.Set("yaw", SaveKeys.Round(movement.playerCam.localEulerAngles.y));
             if (PlayerInput.Instance != null) record.Set("pitch", SaveKeys.Round(PlayerInput.Instance.GetMouseOffset()));
+            CaptureVitals(record, status);
+            CaptureInventory(record, inventory);
+            CapturePowerups(record);
+
+            UiEvents events = UiEvents.Instance;
+            if (events != null)
+                record.Set("unlocks", new JsonObject()
+                    .Set("hard", Unlocks(unlockedHard, events))
+                    .Set("soft", Unlocks(unlockedSoft, events))
+                    .Set("stations", Unlocks(stationsUnlocked, events)));
+
+            var timers = new JsonObject();
+            foreach (Cooldown cooldown in Cooldowns.All)
+            {
+                float left = cooldown.Remaining;
+                if (left > 0.05f) timers.Set(cooldown.Name, new JsonArray().Add(SaveKeys.Round(left)).Add(SaveKeys.Round(cooldown.Duration)));
+            }
+            record.Set("cooldowns", timers);
+            return record;
+        }
+
+        /// <summary>Health, shield, stamina, hunger and Dracula stacks of the local player.</summary>
+        public static void CaptureVitals(JsonObject record, PlayerStatus status)
+        {
             record.Set("hp", SaveKeys.Round(status.hp));
             record.Set("shield", SaveKeys.Round(status.shield));
             record.Set("stamina", SaveKeys.Round(status.stamina));
             record.Set("hunger", SaveKeys.Round(status.hunger));
             record.Set("dracula", status.draculaStacks);
+        }
 
+        /// <summary>
+        /// Inventory and hotbar stacks ("cells", c = index in <see cref="InventoryUI.allCells"/>) and worn armor ("armor",
+        /// c = armor slot).
+        /// </summary>
+        public static void CaptureInventory(JsonObject record, InventoryUI inventory)
+        {
             var cells = new JsonArray();
             var armor = new JsonArray();
             HashSet<InventoryCell> armorCells = new HashSet<InventoryCell>(inventory.armorCells ?? new InventoryCell[0]);
@@ -65,29 +96,23 @@ namespace MuckAscendant.Systems.Save
                 }
             record.Set("cells", cells);
             record.Set("armor", armor);
+        }
 
+        /// <summary>Stack counts of every powerup and charm the local player holds.</summary>
+        public static void CapturePowerups(JsonObject record)
+        {
             var powerups = new JsonArray();
-            int[] owned = PowerupInventory.Instance != null && ownedPowerups != null ? ownedPowerups(PowerupInventory.Instance) : null;
+            int[] owned = LocalPowerups();
             if (owned != null)
                 for (int id = 0; id < owned.Length; id++)
                     if (owned[id] > 0) powerups.Add(new JsonObject().Set("key", SaveKeys.PowerupKey(id)).Set("id", id).Set("n", owned[id]));
             record.Set("powerups", powerups);
+        }
 
-            UiEvents events = UiEvents.Instance;
-            if (events != null)
-                record.Set("unlocks", new JsonObject()
-                    .Set("hard", Unlocks(unlockedHard, events))
-                    .Set("soft", Unlocks(unlockedSoft, events))
-                    .Set("stations", Unlocks(stationsUnlocked, events)));
-
-            var timers = new JsonObject();
-            foreach (Cooldown cooldown in Cooldowns.All)
-            {
-                float left = cooldown.Remaining;
-                if (left > 0.05f) timers.Set(cooldown.Name, new JsonArray().Add(SaveKeys.Round(left)).Add(SaveKeys.Round(cooldown.Duration)));
-            }
-            record.Set("cooldowns", timers);
-            return record;
+        /// <summary>The local player's powerup counts, or null before the powerup inventory has started.</summary>
+        public static int[] LocalPowerups()
+        {
+            return PowerupInventory.Instance != null && ownedPowerups != null ? ownedPowerups(PowerupInventory.Instance) : null;
         }
 
         private static JsonArray Unlocks(AccessTools.FieldRef<UiEvents, bool[]> field, UiEvents events)
@@ -151,7 +176,8 @@ namespace MuckAscendant.Systems.Save
             Log.Guard("Restore ability timers", () => ApplyCooldowns(record.Obj("cooldowns")));
         }
 
-        private static void ApplyInventory(JsonObject record)
+        /// <summary>Replaces the local inventory, hotbar and armor with the record's stacks.</summary>
+        public static void ApplyInventory(JsonObject record)
         {
             InventoryUI inventory = InventoryUI.Instance;
             PlayerStatus status = PlayerStatus.Instance;
@@ -204,7 +230,8 @@ namespace MuckAscendant.Systems.Save
             if (Hotbar.Instance != null) Hotbar.Instance.UpdateHotbar();
         }
 
-        private static void ApplyPowerups(JsonObject record)
+        /// <summary>Replaces the local powerup counts, rebuilds the powerup bar and recalculates max health and shield.</summary>
+        public static void ApplyPowerups(JsonObject record)
         {
             PowerupInventory inventory = PowerupInventory.Instance;
             if (inventory == null || ownedPowerups == null) return;
@@ -246,7 +273,8 @@ namespace MuckAscendant.Systems.Save
             }
         }
 
-        private static void ApplyVitals(JsonObject record)
+        /// <summary>Health, shield, stamina and hunger, clamped to the current maximums (apply powerups first).</summary>
+        public static void ApplyVitals(JsonObject record)
         {
             PlayerStatus status = PlayerStatus.Instance;
             if (status == null || status.IsPlayerDead()) return;

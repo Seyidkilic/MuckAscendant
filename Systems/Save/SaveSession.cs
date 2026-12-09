@@ -152,6 +152,7 @@ namespace MuckAscendant.Systems.Save
                 PendingSlot = null;
                 PendingDoc = null;
                 hostSupportsSaves = true;
+                WorldCode.BeginMatch(true, loaded);
             }
             else
             {
@@ -164,6 +165,7 @@ namespace MuckAscendant.Systems.Save
                     && protocol >= ModNet.SaveProtocol;
                 clientRestoring = resumedMatch && hostSupportsSaves;
                 localReady = !clientRestoring;
+                WorldCode.BeginMatch(false, null);
             }
             float boss, battle, chest;
             if (SaveLobby.TryWorldGen(out boss, out battle, out chest)) WorldGenSettings.Set(boss, battle, chest);
@@ -411,6 +413,7 @@ namespace MuckAscendant.Systems.Save
                 Log.Error("The saved world does not match the generated one (" + mismatch + "). Nothing was restored and this slot will not be overwritten.");
                 Banners.Local("Save Not Restored", "The island generated differently. Saving to this slot is disabled.", new Color(1f, 0.35f, 0.3f), 8f);
                 ModNet.Broadcast(NetOp.RestoreState, p => { p.Write(RestoreFailed); p.Write(0f); });
+                WorldCode.AnnounceToAll();
                 yield break;
             }
 
@@ -484,6 +487,7 @@ namespace MuckAscendant.Systems.Save
             float grace = ModConfig.RestoreGraceSeconds.Value;
             ModNet.Broadcast(NetOp.RestoreState, p => { p.Write(RestoreDone); p.Write(grace); });
             Banners.Local("World Restored", "Day " + Session.Day, new Color(0.5f, 0.95f, 1f), 4f);
+            WorldCode.AnnounceToAll();
             Log.Info("Save " + ActiveSlot + " restored: day " + Session.Day + ", " + mobIds.Count + " monsters.");
         }
 
@@ -555,14 +559,20 @@ namespace MuckAscendant.Systems.Save
             NetRead.Int(packet, 0, int.MaxValue, "request");
             if (Session.IsHost || !localReady || !Session.InGame) return;
             PushSnapshot();
+            ClientSaves.OnWorldSaved();
         }
 
-        /// <summary>Player: sends the own state to the host (on request, every few minutes, and when leaving).</summary>
-        public static void PushSnapshot()
+        /// <summary>
+        /// Player: sends the own state to the host (on request, every few minutes, and when leaving). After the local
+        /// progress file was restored (<paramref name="localRestore"/>) the host also takes over the restored powerups.
+        /// </summary>
+        public static void PushSnapshot(bool localRestore = false)
         {
             if (Session.IsHost || !hostSupportsSaves || !localReady) return;
             JsonObject record = PlayerState.CaptureLocal();
-            if (record != null) SaveTransfer.SendToHost(TransferKind.PlayerSnapshot, Json.Write(record, false));
+            if (record == null) return;
+            if (localRestore) record.Set("localRestore", true);
+            SaveTransfer.SendToHost(TransferKind.PlayerSnapshot, Json.Write(record, false));
         }
 
         private static void ReceivedByHost(int sender, TransferKind kind, string text)
@@ -575,7 +585,8 @@ namespace MuckAscendant.Systems.Save
                 return;
             }
             JsonObject snapshot = Json.ParseObject(text);
-            foreach (string identity in new[] { "steamId", "name", "stats", "owed", "lastSeenUtc" }) snapshot.Remove(identity);
+            bool localRestore = snapshot.Bool("localRestore", false);
+            foreach (string identity in new[] { "steamId", "name", "stats", "owed", "lastSeenUtc", "localRestore" }) snapshot.Remove(identity);
             JsonArray quarantine = entry.Record.Arr("quarantine");
             if (quarantine != null) snapshot.Set("quarantine", quarantine);
             snapshot.Set("steamId", SteamIdOf(entry.Player));
@@ -583,6 +594,13 @@ namespace MuckAscendant.Systems.Save
             entry.Record = snapshot;
             entry.Fresh = false;
             awaiting.Remove(sender);
+            if (localRestore)
+            {
+                // The player restored their own progress file: the host's per-player powerup count follows it.
+                int[] counts = PlayerState.PowerupCounts(snapshot);
+                if (counts != null) entry.Player.powerups = counts;
+                Log.Info(entry.Player.username + " restored their saved progress for world code " + (WorldCode.Active ?? "-") + ".");
+            }
         }
 
         // ---------------------------------------------------------------- saving
@@ -651,8 +669,9 @@ namespace MuckAscendant.Systems.Save
                 Banners.Local("Save Failed", Sanitize(error, "Unknown error"), new Color(1f, 0.35f, 0.3f), 6f);
                 yield break;
             }
-            Log.Info("World saved to " + ActiveSlot + " (day " + day + (manual ? "" : ", auto-save") + ").");
-            ServerSend.SendChatMessage(-1, "", "<color=#7fefff>World saved (Day " + day + ")<color=white>");
+            Log.Info("World saved to " + ActiveSlot + " (day " + day + ", world code " + WorldCode.Active + (manual ? "" : ", auto-save") + ").");
+            ClientSaves.OnWorldSaved();
+            ServerSend.SendChatMessage(-1, "", "<color=#7fefff>World saved (Day " + day + ") - " + WorldCode.Line(WorldCode.Active) + "<color=white>");
             if (manual) Banners.Everyone("World Saved", "Day " + day, new Color(0.5f, 0.95f, 1f), 3f);
             if (quit && GameManager.instance != null)
             {
@@ -677,6 +696,7 @@ namespace MuckAscendant.Systems.Save
             document.Set("modVersion", AscendantPlugin.Version);
             document.Set("protocol", ModNet.Protocol);
             document.Set("gameVersion", Sanitize(Application.version, ""));
+            if (WorldCode.IsValid(WorldCode.Active)) document.Set("worldCode", WorldCode.Active);
 
             JsonObject previousMeta = previous.Obj("meta");
             var names = new JsonArray();

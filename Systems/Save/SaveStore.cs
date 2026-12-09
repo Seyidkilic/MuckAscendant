@@ -18,6 +18,8 @@ namespace MuckAscendant.Systems.Save
         public string Mode = "";
         public DateTime SavedUtc;
         public string Players = "";
+        /// <summary>The world's six-character code ("CAG881"), or "" for a save made before world codes existed.</summary>
+        public string WorldCode = "";
         /// <summary>Why the slot cannot be loaded, or null.</summary>
         public string Problem;
         /// <summary>Made by a newer Muck Ascendant: shown, but never loaded or overwritten.</summary>
@@ -115,6 +117,8 @@ namespace MuckAscendant.Systems.Save
             info.Newer = document.Int("schema", 0) > Schema;
             JsonObject meta = document.Obj("meta") ?? new JsonObject();
             info.Name = meta.Str("name", id);
+            string code = document.Str("worldCode", "");
+            info.WorldCode = WorldCode.IsValid(code) ? code : "";
             info.Day = meta.Int("day", 0);
             info.Difficulty = meta.Str("difficulty", "");
             info.Mode = meta.Str("mode", "");

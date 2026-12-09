@@ -1,6 +1,6 @@
 # Muck Ascendant
 
-[![Version](https://img.shields.io/badge/version-4.0.0-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
+[![Version](https://img.shields.io/badge/version-4.1.0-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
 [![BepInEx](https://img.shields.io/badge/BepInEx-5.4.23.2-2f6fdf)](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -37,10 +37,20 @@ synchronized for every player in the lobby.
 - **Saves and Continue:** the host saves the whole match from the pause menu, including every player's inventory,
   powerups and position, buildings, storage, the ship, monsters and boss fights. **Continue** in the main menu
   resumes it in a new lobby with the same friends.
+- **World codes and local progress:** every world has a 6-character code such as `CAG881`. Each player keeps their
+  own inventory, hotbar, armor, powerups and vitals on their own PC under that code and gets them back automatically
+  a moment after spawning.
 
 Recipes, boss abilities, balance numbers and every config entry are documented in
-[docs/MEGA_UPDATE_REPORT.md](docs/MEGA_UPDATE_REPORT.md). Release notes are in
-[docs/PATCH_NOTES_4.0.0.md](docs/PATCH_NOTES_4.0.0.md) and [docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
+[docs/MEGA_UPDATE_REPORT.md](docs/MEGA_UPDATE_REPORT.md). Changes per version are in
+[CHANGELOG.md](CHANGELOG.md); detailed release notes are in [docs/PATCH_NOTES_4.0.0.md](docs/PATCH_NOTES_4.0.0.md)
+and [docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
+
+> **Note on multiplayer saves (v4.1.0):**
+> I couldn't pinpoint the exact root cause behind the multiplayer save reset issue in earlier versions, so in v4.1.0 I
+> switched to a new client-side save system built on 6-character `XXX000` world codes: every player now keeps their
+> own progress on their own PC, keyed by the world's code. If you run into any bugs or issues, please reach out to me
+> directly through [GitHub Issues](https://github.com/Seyidkilic/MuckAscendant/issues).
 
 ## Saving and loading
 
@@ -53,6 +63,21 @@ Recipes, boss abilities, balance numbers and every config entry are documented i
   previous save. The file format is described in [docs/SAVE_FORMAT.md](docs/SAVE_FORMAT.md).
 - Saving needs every player on the same Muck Ascendant version. Players on an older version keep a fresh state.
 
+### World codes and local progress (v4.1.0)
+
+- **World code:** every world has a 6-character code, three letters and three digits such as `CAG881`. A loaded save
+  keeps its code; a new world gets a fresh one, so items and powerups never carry over into a new run. The host
+  announces it in chat as `World Code: CAG881` when a player joins and after a saved world is restored, and every
+  player's game picks it up automatically.
+- **Local progress:** each player's own inventory and hotbar, armor, powerup stacks, health, shield, hunger and stamina
+  are kept on their own PC in `Muck/BepInEx/config/MuckAscendant/ClientSaves/<WorldCode>.json`. The file is written
+  on every world save, every `ClientAutoSaveSeconds` (30 by default) and when you leave or quit.
+- **Automatic restore:** a few seconds after you spawn (`ClientRestoreDelaySeconds`, 3 by default) your progress for
+  the active code is restored once per match, including max health and shield and the powerup bar.
+- **F8 panel:** every player can press F8 in a match to see the active code, type a code into the 6-character field
+  and press **Apply Code**, or press **Save Now** to write their progress immediately.
+- Both settings are under `[10 - Saves]` in `MuckAscendant.cfg`.
+
 ## Installation
 
 1. Download **BepInEx 5.4.23.2** (`BepInEx_win_x64_5.4.23.2.zip`) from the
@@ -63,6 +88,12 @@ Recipes, boss abilities, balance numbers and every config entry are documented i
 4. Start the game. Settings are created in `Muck/BepInEx/config/MuckAscendant.cfg`.
 
 **Multiplayer:** every player needs the same DLL version. Settings marked `[All]` must also match for everyone.
+
+### Upgrading from 4.0.0
+
+Replace `MuckAscendant.dll` with the new one; settings and saves carry over. A 4.0.0 save gets a world code the first
+time it is loaded and keeps it from its next save on. Every player in the lobby should use 4.1.0, because the world
+code comes from the host.
 
 ### Upgrading from 3.x
 

@@ -52,6 +52,7 @@ On load, a damaged main file falls back to its `.bak`. The Continue screen shows
   "modVersion": "4.0.0",
   "protocol": 4,                     // mod network protocol of the writer
   "gameVersion": "...",
+  "worldCode": "CAG881",             // the world's code (see "World codes"); missing in older saves
   "meta": {                          // what the Continue screen shows
     "name": "Host's Island", "savedUtc": "2026-12-06T18:45:12.0000000Z",
     "day": 9, "difficulty": "Normal", "mode": "Survival", "ascension": 0, "players": ["Host", "Friend"]
@@ -157,6 +158,58 @@ The host restores in three stages:
    - Battle shrines are relinked to their monsters, and the Void Sovereign resumes its fight.
    - Monster health is applied a moment later.
    - Everyone then gets `RestoreState` and a short grace period without damage.
+
+## World codes
+
+Added in 4.1.0. Every world has a six-character code: three letters `A-Z` followed by three digits, for example `CAG881`.
+
+- **Choosing it (host).** A loaded save keeps its `worldCode`. A new world, or a save made before world codes existed,
+  gets a fresh random code that no save slot and no local progress file on the host's PC uses yet. It is written into
+  the world save with the next save.
+- **Announcing it.** The host shows the plain chat line `World Code: CAG881` to each player as soon as their game is
+  playing, once more to everyone after a saved world has been restored, and in every `World saved` line. The line goes
+  through the game's own chat message on the reliable channel.
+- **Picking it up (players).** Every game reads the chat. `World Code: XXX000` anywhere in a line, or a message that is
+  exactly a code, is taken from system lines, from the host, and from the player's own typing. Codes typed by other
+  players are ignored. A code the host types itself becomes the world's code and is announced again.
+- **By hand.** The F8 panel shows the active code to every player in a match, with a six-character field,
+  **Apply Code** and **Save Now**. The test tools below it stay host-only and need `[9 - Developer Tools] Enabled`.
+
+## Local progress files
+
+Added in 4.1.0. Every player also keeps their own progress on their own PC, keyed by the world code:
+
+```
+BepInEx\config\MuckAscendant\ClientSaves\<WorldCode>.json      (+ .json.bak, the previous write)
+```
+
+Files are written like world saves (temporary file, read back and checked, then swapped in; damaged files fall back to
+the backup; a file with a newer `schema` is never loaded or overwritten).
+
+```jsonc
+{
+  "format": "MuckAscendant.ClientSave", "schema": 1, "modVersion": "4.1.0",
+  "worldCode": "CAG881", "savedUtc": "...", "player": "Friend", "day": 9, "alive": true,
+  "hp": 90, "shield": 10, "stamina": 100, "hunger": 80, "dracula": 0, "maxHp": 140, "maxShield": 20,
+  "cells": [{ "key": "ascendant:astral_cleaver", "id": 201, "n": 1, "c": 34, "name": "Astral Cleaver", "hotbar": true }],
+  "armor": [{ "key": "ascendant:phasium_helmet", "id": 180, "n": 1, "c": 0, "name": "Phasium Helmet" }],
+  "powerups": [{ "key": "muck:dumbbell", "id": 2, "n": 3, "name": "Dumbbell" }]
+}
+```
+
+`cells`, `armor` and `powerups` use the same keys and ids as a player record; `name` and `hotbar` are only there to
+make the file readable.
+
+**Written** when the world is saved (host and every player), every `ClientAutoSaveSeconds` (30 by default) while a code
+is active, and when the player leaves the match or quits the game. The state is also captured in memory every
+5 seconds, so a player whose host leaves still keeps recent progress. Nothing is written while the player is dead (the
+inventory lies on the ground then); the last living state is kept.
+
+**Restored** once per match, `ClientRestoreDelaySeconds` (3 by default) after the player has spawned, as soon as a code
+is known, the player is alive and a resumed world has finished restoring. Inventory, hotbar, armor and powerups are
+replaced by the file's, max health and shield are recalculated, the powerup bar is rebuilt, and health, shield, hunger
+and stamina are set. The host updates its own per-player powerup count directly; a player sends a state snapshot that
+makes the host do the same. The local file is applied after the host's player record, so it wins where both exist.
 
 ## Not saved
 

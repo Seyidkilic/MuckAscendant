@@ -1,0 +1,7 @@
+{
+  "name": "MuckAscendant",
+  "version_number": "4.1.0",
+  "website_url": "https://github.com/Seyidkilic/MuckAscendant",
+  "description": "End-game expansion for Muck: world-code saves with client-side progress, Endless Ascendant Mode, Voyage loop, 3-phase Ender Bob boss, and custom cosmic gear.",
+  "dependencies": ["BepInEx-BepInExPack_Muck-5.4.1101"]
+}

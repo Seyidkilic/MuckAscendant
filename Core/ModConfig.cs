@@ -58,6 +58,7 @@ namespace MuckAscendant.Core
         public static ConfigEntry<bool> AutoSaveOnNewDay;
         public static ConfigEntry<int> MaxSaveSlots;
         public static ConfigEntry<float> SnapshotTimeoutSeconds, RestoreGraceSeconds, SnapshotPushSeconds;
+        public static ConfigEntry<float> ClientAutoSaveSeconds, ClientRestoreDelaySeconds;
 
         // Post-game
         public static ConfigEntry<bool> PostGameEnabled;
@@ -191,6 +192,8 @@ namespace MuckAscendant.Core
             SnapshotTimeoutSeconds = Bind(saves, "SnapshotTimeoutSeconds", 4f, "[Host] How long a save waits for the other players to send their state. A player who does not answer in time keeps their last known state.", 1f, 30f);
             RestoreGraceSeconds = Bind(saves, "RestoreGraceSeconds", 3f, "[Host] Seconds without any damage after a saved world has been restored.", 0f, 30f);
             SnapshotPushSeconds = Bind(saves, "SnapshotPushSeconds", 60f, "Seconds between the automatic player state updates every player sends to the host, so a player who leaves keeps their progress.", 15f, 600f);
+            ClientAutoSaveSeconds = Bind(saves, "ClientAutoSaveSeconds", 30f, "Seconds between automatic writes of your own progress file (BepInEx/config/MuckAscendant/ClientSaves/<WorldCode>.json) while a world code is active. It is also written on every world save and when you leave or quit.", 10f, 600f);
+            ClientRestoreDelaySeconds = Bind(saves, "ClientRestoreDelaySeconds", 3f, "Seconds after spawning before your progress file for the active world code is restored.", 0f, 30f);
 
             const string post = "11 - Post-Game";
             PostGameEnabled = Bind(post, "Enabled", true,
@@ -216,7 +219,7 @@ namespace MuckAscendant.Core
             const string debug = "9 - Developer Tools";
             DebugToolsEnabled = Bind(debug, "Enabled", false,
                 "Enable the testing panel and the chat command /ascendant_debug (spawn bosses, grant gear, change the day). Spawning needs host rights.");
-            DebugKey = file.Bind(debug, "ToggleKey", KeyCode.F8, "Key that opens the testing panel when Enabled is true.");
+            DebugKey = file.Bind(debug, "ToggleKey", KeyCode.F8, "Key that opens the panel: the world code and progress saving for every player, plus the test tools for the host when Enabled is true.");
         }
 
         /// <summary>Re-reads the file, so edits made while the game runs can be applied from the debug panel.</summary>

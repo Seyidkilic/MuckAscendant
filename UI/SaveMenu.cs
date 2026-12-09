@@ -191,6 +191,7 @@ namespace MuckAscendant.UI
             string title = slot.Name + (slot.Day > 0 || slot.Problem == null ? "   -   Day " + slot.Day : "");
             GUI.Label(new Rect(row.x + 12f, row.y + 6f, row.width - 300f, 30f), title, nameStyle);
             var details = new List<string>();
+            if (slot.WorldCode.Length > 0) details.Add("Code " + slot.WorldCode);
             if (slot.Difficulty.Length > 0) details.Add(slot.Difficulty);
             if (slot.Mode.Length > 0) details.Add(slot.Mode);
             if (slot.SavedUtc != default(DateTime)) details.Add("Saved " + slot.SavedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
