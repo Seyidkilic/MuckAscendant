@@ -1,6 +1,6 @@
 # Muck Ascendant
 
-[![Version](https://img.shields.io/badge/version-4.1.0-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
+[![Version](https://img.shields.io/badge/version-4.1.1-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
 [![BepInEx](https://img.shields.io/badge/BepInEx-5.4.23.2-2f6fdf)](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -92,7 +92,7 @@ and [docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
 ### Upgrading from 4.0.0
 
 Replace `MuckAscendant.dll` with the new one; settings and saves carry over. A 4.0.0 save gets a world code the first
-time it is loaded and keeps it from its next save on. Every player in the lobby should use 4.1.0, because the world
+time it is loaded and keeps it from its next save on. Every player in the lobby should use 4.1.1, because the world
 code comes from the host.
 
 ### Upgrading from 3.x

@@ -21,7 +21,7 @@ namespace MuckAscendant.Core
     {
         public const string Guid = "com.seyidkilic.muckascendant";
         public const string Name = "Muck Ascendant";
-        public const string Version = "4.1.0";
+        public const string Version = "4.1.1";
 
         /// <summary>GUID used up to 3.5.0.</summary>
         public const string LegacyGuid = "com.kyzanaa.muckkatana";

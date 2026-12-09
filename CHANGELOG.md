@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.1.1
+
+- Updated the release icon (`icon.png`) that shipped with v4.1.0; it is now the new 256x256 Muck Ascendant icon.
+- Release packaging fix: the Thunderstore package is rebuilt with `manifest.json`, `README.md`, `CHANGELOG.md`,
+  `icon.png` and `plugins/MuckAscendant.dll` at the zip root, using forward-slash paths.
+- No gameplay, save format or protocol changes (the mod protocol is unchanged at 4). Every player in a lobby should
+  still use the same version, v4.1.1.
+
 ## v4.1.0
 
 - World codes: every world has a 6-character `XXX000` code (3 letters A-Z and 3 digits, for example `CAG881`). It is
