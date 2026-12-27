@@ -173,7 +173,7 @@ namespace MuckAscendant.Bosses
                 }
             }
             if (!duskPending || DayCycle.time < 0.55f || DayCycle.time > 0.95f) return;
-            PlayerManager target = GameRefs.RandomLivingPlayer();
+            PlayerManager target = WorldGen.Skyrealm.RandomIslander();
             if (target == null) return;
             duskPending = false;
             Summon(target.transform.position);
@@ -236,7 +236,7 @@ namespace MuckAscendant.Bosses
         {
             private static bool Prefix(Packet packet)
             {
-                if (!Immune && !EnderBob.Immune || packet == null || GameRefs.PacketReadPos == null) return true;
+                if (!Immune && !EnderBob.Immune && !WardenFight.Immune || packet == null || GameRefs.PacketReadPos == null) return true;
                 int start = GameRefs.PacketReadPos(packet);
                 try
                 {

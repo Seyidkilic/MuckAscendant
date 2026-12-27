@@ -15,17 +15,21 @@ namespace MuckAscendant.Bosses
         private const int KindUnit = 100000000;
         private const int ScaleUnit = 100000;
 
-        /// <summary>Host only. Returns the mob id, or -1 if nothing was spawned.</summary>
-        public static int Spawn(ArchetypeDef def, Vector3 position, Mob.BossType bossType = Mob.BossType.BossShrine)
+        /// <summary>
+        /// Host only. Returns the mob id, or -1 if nothing was spawned. <paramref name="exact"/> keeps the given height
+        /// (a floor inside a tower) instead of moving the monster to the ground.
+        /// </summary>
+        public static int Spawn(ArchetypeDef def, Vector3 position, Mob.BossType bossType = Mob.BossType.BossShrine, bool exact = false)
         {
             if (!LocalClient.serverOwner || def == null || MobManager.Instance == null || MobSpawner.Instance == null || def.Mob == null) return -1;
 
             // Every caller passes a point near the ground; snapping it keeps bosses from appearing inside the terrain
             // (they would fall through it) or in mid-air on top of trees and buildings.
             Vector3 ground, normal;
-            if (GameRefs.GroundAt(position, out ground, out normal) && Mathf.Abs(ground.y - position.y) < 25f) position = ground + Vector3.up * 0.2f;
+            if (!exact && GameRefs.GroundAt(position, out ground, out normal) && Mathf.Abs(ground.y - position.y) < 25f) position = ground + Vector3.up * 0.2f;
 
             bool raid = def.Kind == ArchetypeKind.VoidSovereign;
+            raid |= def.Kind == ArchetypeKind.SkyWarden;
             float health = def.Health * (raid ? RaidHealth() : def.IsMiniBoss ? MiniBossHealth() : 1f);
             float damage = def.IsMiniBoss ? ModConfig.MiniBossDamageMultiplier.Value : ModConfig.RaidBossDamageMultiplier.Value;
             int id = MobManager.Instance.GetNextId();

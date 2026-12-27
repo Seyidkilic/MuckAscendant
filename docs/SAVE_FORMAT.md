@@ -219,3 +219,13 @@ makes the host do the same. The local file is applied after the host's player re
 - Bob and Ender Bob. An Ender Bob call or fight in progress is saved as `duskPending`: Ender Bob returns at the next
   nightfall. Saves cannot be made while the ship is at sea, so a voyage is never saved half-way.
 - Battle shrines whose trigger object was already destroyed when the save was made.
+
+## Additions in 5.0.0
+
+Player records and local progress files may contain two more keys, both optional, so older files still load:
+
+- `leftHand`: the shield in the left-hand slot, stored like an item stack.
+- `opConsumed`: normal powerups absorbed by OP-Ups. The OP-Ups themselves are ordinary entries in `powerups`.
+
+Local progress files also contain `skyrealm` with `unlocked`, `visited` and `wardens` (Sky Wardens slain). The world save has its
+own `skyrealm` section with the portal state and the tower chests. Creatures of the Skyrealm are not saved; they return when players do.

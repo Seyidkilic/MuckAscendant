@@ -91,7 +91,7 @@ namespace MuckAscendant.Bosses
 
         public static bool SpawnNearPlayer(ArchetypeDef def)
         {
-            PlayerManager target = GameRefs.RandomLivingPlayer();
+            PlayerManager target = WorldGen.Skyrealm.RandomIslander();
             if (target == null) return false;
             Vector3 position;
             // At sea or on a cliff: land next to the player instead of not coming at all.

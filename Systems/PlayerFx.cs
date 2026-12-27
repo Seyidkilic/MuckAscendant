@@ -15,7 +15,9 @@ namespace MuckAscendant.Systems
         Aegis = 5,
         Phoenix = 6,
         Star = 7,
-        Siphon = 8
+        Siphon = 8,
+        Block = 9,
+        Parry = 10
     }
 
     /// <summary>
@@ -121,6 +123,11 @@ namespace MuckAscendant.Systems
                     Vfx.Burst(a, star, 8, 3f, 0.3f, 0.4f);
                     Vfx.Burst(b, star, 14, 7f, 0.4f, 0.5f);
                     Sfx.Play(Sfx.Crit, b, 0.5f, 1.5f, 45f);
+                    break;
+                case PlayerFxKind.Block:
+                case PlayerFxKind.Parry:
+                    Shields.ShowImpact(a, b, kind == PlayerFxKind.Parry);
+                    if (own) ShieldVisuals.Strike(kind == PlayerFxKind.Parry);
                     break;
                 case PlayerFxKind.Siphon:
                     for (int i = 0; i < 10; i++) Vfx.Spark(a + Random.insideUnitSphere, (b + Vector3.up - a) * 1.6f + Random.insideUnitSphere * 2f, siphon, 0.45f, 0.6f);

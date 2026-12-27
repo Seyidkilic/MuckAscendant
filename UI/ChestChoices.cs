@@ -254,7 +254,7 @@ namespace MuckAscendant.UI
             for (int attempt = 0; attempt < count * 8 && result.Count < count; attempt++)
             {
                 Powerup powerup = chest != null ? items.GetRandomPowerup(chest.white, chest.blue, chest.gold) : null;
-                if (powerup == null || CharmRegistry.IsCharm(powerup) || result.Contains(powerup)) continue;
+                if (powerup == null || (CharmRegistry.IsCharm(powerup) || OpUps.IsOp(powerup.id)) || result.Contains(powerup)) continue;
                 result.Add(powerup);
             }
             if (result.Count == count || items.allPowerups == null) return result;
@@ -262,7 +262,7 @@ namespace MuckAscendant.UI
             // Fallback (chest without weights): any distinct non-charm powerups.
             var pool = new List<Powerup>();
             foreach (Powerup powerup in items.allPowerups.Values)
-                if (powerup != null && !CharmRegistry.IsCharm(powerup) && !result.Contains(powerup)) pool.Add(powerup);
+                if (powerup != null && !(CharmRegistry.IsCharm(powerup) || OpUps.IsOp(powerup.id)) && !result.Contains(powerup)) pool.Add(powerup);
             while (result.Count < count && pool.Count > 0)
             {
                 int pick = UnityEngine.Random.Range(0, pool.Count);

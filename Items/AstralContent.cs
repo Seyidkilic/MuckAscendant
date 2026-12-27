@@ -110,7 +110,7 @@ namespace MuckAscendant.Items
             VoidSigil = Trophy(ruby, "Void Sigil", "Something is looking back through it.\n" + VoidColor + "Right-click: break the seal</color>\nSummons the Void Sovereign. Single use.", AstralModels.VoidSigil());
         }
 
-        private static InventoryItem Clone(InventoryItem source, string name, string description)
+        internal static InventoryItem Clone(InventoryItem source, string name, string description)
         {
             InventoryItem item = ItemRegistry.Keep(Object.Instantiate(source));
             item.name = name;

@@ -371,7 +371,7 @@ namespace MuckAscendant.Systems.Save
             SaveTransfer.SendToPlayer(client, TransferKind.PlayerRestore, Json.Write(restore, false));
             if (!entry.Fresh)
             {
-                int[] counts = PlayerState.PowerupCounts(entry.Record);
+                int[] counts = PlayerState.HostPowerupCounts(entry.Record);
                 if (counts != null) entry.Player.powerups = counts;
                 PlayerState.ApplyStats(entry.Player, entry.Record.Obj("stats"));
                 QueueOwed(entry);
@@ -445,7 +445,7 @@ namespace MuckAscendant.Systems.Save
                     if (!own.Fresh)
                     {
                         PlayerState.ApplyLocal(own.Record);
-                        int[] counts = PlayerState.PowerupCounts(own.Record);
+                        int[] counts = PlayerState.HostPowerupCounts(own.Record);
                         if (counts != null) own.Player.powerups = counts;
                         PlayerState.ApplyStats(own.Player, own.Record.Obj("stats"));
                         QueueOwed(own);
@@ -597,7 +597,7 @@ namespace MuckAscendant.Systems.Save
             if (localRestore)
             {
                 // The player restored their own progress file: the host's per-player powerup count follows it.
-                int[] counts = PlayerState.PowerupCounts(snapshot);
+                int[] counts = PlayerState.HostPowerupCounts(snapshot);
                 if (counts != null) entry.Player.powerups = counts;
                 Log.Info(entry.Player.username + " restored their saved progress for world code " + (WorldCode.Active ?? "-") + ".");
             }

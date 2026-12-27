@@ -19,7 +19,7 @@ namespace MuckAscendant.Systems
 
         private static float SpeedFactor
         {
-            get { return (Slowed ? slowFactor : 1f) * (Surging ? surgeFactor : 1f); }
+            get { return (Slowed ? slowFactor : 1f) * (Surging ? surgeFactor : 1f) * Shields.MoveFactor; }
         }
 
         public static void Slow(float factor, float seconds)

@@ -34,7 +34,9 @@ namespace MuckAscendant.Systems
         private string info = "";
         private float nextInfo;
         private GUIStyle box, header, label, button, codeStyle, field;
-        private string codeInput = "", codeMessage = "";
+        private string codeInput = "", codeMessage = "", syncMessage = "";
+        private int tab;
+        private static readonly string[] tabNames = { "World", "Multiplayer Sync Test" };
 
         private void Awake()
         {
@@ -67,7 +69,7 @@ namespace MuckAscendant.Systems
             ModalLock.FreeCursor();
             if (Time.unscaledTime < nextInfo) return;
             nextInfo = Time.unscaledTime + 0.5f;
-            info = Allowed ? Describe() : "";
+            info = tab == 1 ? DescribeSync() : Allowed ? Describe() : "";
         }
 
         private static bool OtherWindowOpen
@@ -104,6 +106,7 @@ namespace MuckAscendant.Systems
             if (!Allowed) return false;
             if (kind == ArchetypeKind.VoidSovereign) return RaidBoss.Summon(PlayerMovement.Instance.transform.position);
             if (kind == ArchetypeKind.EnderBob) return SummonEnderBob();
+            if (kind == ArchetypeKind.SkyWarden) return WardenFight.Summon();
             ArchetypeDef def = Archetypes.Get(kind);
             Vector3 spot;
             if (def == null || !GameRefs.TryFindSpawnPoint(PlayerMovement.Instance.transform.position, 12f, 24f, out spot)) return false;
@@ -195,6 +198,7 @@ namespace MuckAscendant.Systems
         {
             EliteMob elite = RaidBoss.Current;
             if (elite == null) elite = EnderBob.Current;
+            if (elite == null) elite = WardenFight.Current;
             if (elite != null && elite.Hitable != null && elite.Hitable.hp > 0)
             {
                 if (EliteMob.IsImmune(elite)) return elite.Def.Name + " is immune right now. Try again in a moment.";
@@ -204,7 +208,7 @@ namespace MuckAscendant.Systems
             Dragon dragon = Dragon.Instance;
             Mob mob = dragon != null ? dragon.transform.root.GetComponent<Mob>() : null;
             HitableMob bob = mob != null ? mob.hitable as HitableMob : null;
-            if (bob == null || bob.hp <= 0) return "No Void Sovereign, Ender Bob or Bob is alive.";
+            if (bob == null || bob.hp <= 0) return "No Void Sovereign, Ender Bob, Sky Warden or Bob is alive.";
             Strike(bob, bob.hp);
             return "Bob slain.";
         }
@@ -265,7 +269,7 @@ namespace MuckAscendant.Systems
 
         private static void DamageRaidBoss()
         {
-            EliteMob boss = RaidBoss.Current ?? EnderBob.Current;
+            EliteMob boss = RaidBoss.Current ?? EnderBob.Current ?? WardenFight.Current;
             if (boss == null || EliteMob.IsImmune(boss)) return;
             Strike(boss.Hitable, Mathf.CeilToInt(boss.Hitable.maxHp * 0.25f));
         }
@@ -289,6 +293,48 @@ namespace MuckAscendant.Systems
             if (item == null || !Allowed) return;
             // Dropped at the feet, so a full inventory loses nothing.
             EliteLoot.Drop(item, amount, PlayerMovement.Instance.transform.position);
+        }
+
+        private static string SpawnOpChest()
+        {
+            Transform player = PlayerMovement.Instance.transform;
+            Vector3 forward = PlayerMovement.Instance.orientation.forward, spot = player.position + forward * 7f;
+            RaycastHit floor;
+            // Straight down from the player's height, so it also works on a tower floor.
+            if (!Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out floor, 30f, GameRefs.SolidMask, QueryTriggerInteraction.Ignore)) return "No ground in front of you.";
+            int id = OpChests.Place(floor.point, Quaternion.LookRotation(-forward).eulerAngles.y, ModConfig.OpChestPriceFactor.Value);
+            return id >= 0 ? "OP-Up chest " + id + " placed." : "Too many OP-Up chests.";
+        }
+
+        private static string AddOpUp()
+        {
+            OpUpDef def = OpUps.Random();
+            return def != null && def.Powerup != null && PerkChoiceUI.DropPowerup(def.Powerup.id, PlayerMovement.Instance.transform.position + Vector3.up)
+                ? def.Name + " dropped at your feet." : "OP-Ups are not available.";
+        }
+
+        private static string ToSkyrealm()
+        {
+            if (Skyrealm.LocalPlayerInside) return SkyPortal.Teleport(false) ? "Back on the island." : "The portal on the island is not placed yet.";
+            return SkyPortal.Teleport(true) ? "Welcome to the Skyrealm." : "The Skyrealm is not ready yet.";
+        }
+
+        private static string SpawnWarden()
+        {
+            if (WardenFight.Active) return "The Sky Warden is already awake.";
+            return WardenFight.Summon() ? "The Sky Warden wakes at the altar." : "The Skyrealm is not ready yet.";
+        }
+
+        private static void GiveShields()
+        {
+            foreach (ShieldDef shield in SkyContent.Shields) Give(shield.Item, 1);
+        }
+
+        private static void GiveSkyMaterials()
+        {
+            Give(SkyContent.SkyShard, 30);
+            Give(SkyContent.CelestialKey, 3);
+            Give(SkyContent.WardenCore, 1);
         }
 
         private static void GiveArmor(ArmorPieceDef[] pieces)
@@ -371,6 +417,47 @@ namespace MuckAscendant.Systems
             return text.ToString();
         }
 
+        // ---------------------------------------------------------------- multiplayer sync test
+
+        private string DescribeSync()
+        {
+            text.Length = 0;
+            text.Append("Role: ").Append(Session.IsHost ? "host" : "player").Append("   mod protocol ").Append(ModNet.Protocol)
+                .Append("   players ").Append(GameManager.players != null ? GameManager.players.Count : 0).Append('\n');
+            float latency = EntitySync.Latency;
+            text.Append("Latency (mod message round trip): ").Append(latency < 0f ? "no answer from the host yet" : F(latency) + " ms")
+                .Append("   game ping ").Append(NetStatus.GetPing()).Append(" ms\n\n");
+
+            text.Append("Mobs: ").Append(EntitySync.LocalMobs).Append(" here / ").Append(EntitySync.HostMobs).Append(" on the host\n");
+            text.Append("Drops: ").Append(EntitySync.LocalItems).Append(" here / ").Append(EntitySync.HostItems).Append(" on the host\n");
+            int elites = 0;
+            foreach (EliteMob elite in EliteMob.Living) if (elite != null) elites++;
+            text.Append("Custom entities: ").Append(elites).Append(" bosses and mobs, ").Append(AstralOre.CountNodes()).Append(" crystals, ")
+                .Append(OpChests.Count).Append(" OP-Up chests, portal ").Append(!SkyPortal.Exists ? "missing" : SkyPortal.Unlocked ? "open" : "sealed").Append('\n');
+            text.Append("World check: ").Append(EntitySync.LastDigest <= 0f ? "waiting for the first check" : EntitySync.Matches ? "ids match the host" : "ids differ, repair pending")
+                .Append("   repairs ").Append(EntitySync.Repairs).Append(" (+").Append(EntitySync.Added).Append(" / -").Append(EntitySync.Removed).Append(")\n\n");
+
+            text.Append("Mod messages: ").Append(ModNet.Received).Append(" handled, ").Append(ModNet.Rejected).Append(" rejected, ").Append(ModNet.Failed).Append(" failed\n");
+            text.Append("Game packets: ").Append(PacketGuard.Isolated).Append(" isolated errors, ").Append(PacketGuard.UnknownMobs).Append(" for unknown mobs, ")
+                .Append(PacketGuard.Duplicates).Append(" duplicate ids\n\n");
+
+            text.Append("World code: ").Append(WorldCode.Active ?? "------").Append("   restored: ").Append(ClientSaves.Restored ? "yes" : "no").Append('\n');
+            text.Append(ClientSaves.Status ?? "");
+            return text.ToString();
+        }
+
+        private void DrawSync()
+        {
+            GUILayout.Label("Multiplayer Sync Test", header);
+            GUILayout.Label(info, label);
+            GUILayout.BeginHorizontal();
+            Button("Repair now", () => syncMessage = EntitySync.RequestRepair());
+            Button("Save progress", () => syncMessage = SaveProgress());
+            GUILayout.EndHorizontal();
+            if (!string.IsNullOrEmpty(syncMessage)) GUILayout.Label(syncMessage, label);
+            GUILayout.Label("Close: " + ModConfig.DebugKey.Value + " or Esc.", label);
+        }
+
         private static string F(float value) { return value.ToString("0.##", CultureInfo.InvariantCulture); }
 
         // ---------------------------------------------------------------- panel
@@ -388,8 +475,22 @@ namespace MuckAscendant.Systems
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             bool tools = Allowed;
-            GUILayout.BeginArea(new Rect(30f, 60f, PanelWidth, tools ? 1000f : 330f), box);
+            GUILayout.BeginArea(new Rect(30f, 60f, PanelWidth, tab == 1 ? 640f : tools ? 1010f : 380f), box);
             GUILayout.Label("Muck Ascendant " + AscendantPlugin.Version + (tools ? " - test panel" : ""), header);
+            int chosen = GUILayout.Toolbar(tab, tabNames, button, GUILayout.Height(30f));
+            if (chosen != tab)
+            {
+                tab = chosen;
+                nextInfo = 0f;
+                info = "";
+            }
+            if (tab == 1)
+            {
+                DrawSync();
+                GUILayout.EndArea();
+                GUI.matrix = previous;
+                return;
+            }
             DrawWorldCode();
             if (!tools)
             {
@@ -425,6 +526,18 @@ namespace MuckAscendant.Systems
             Button("Omen", () => Say(Omen()));
             Button("Ender items", GiveEnderItems);
             Button("Save now", () => Say(SaveNow()));
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Skyrealm and OP-Ups", header);
+            GUILayout.BeginHorizontal();
+            Button("Spawn OP Chest", () => Say(SpawnOpChest()));
+            Button("Give All Shields", GiveShields);
+            Button("Add Random OP-Up", () => Say(AddOpUp()));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            Button(Skyrealm.LocalPlayerInside ? "Leave Skyrealm" : "Teleport to Skyrealm", () => Say(ToSkyrealm()));
+            Button("Spawn Sky Boss", () => Say(SpawnWarden()));
+            Button("Sky materials", GiveSkyMaterials);
             GUILayout.EndHorizontal();
 
             GUILayout.Label("Gear (dropped at your feet)", header);
@@ -512,7 +625,7 @@ namespace MuckAscendant.Systems
                     Say(SpawnBoss(def.Kind) ? def.Name + " spawned." : def.Name + " could not be spawned here.");
                     return;
                 }
-                Say("Bosses: inferno, frost, shadow, colossus, sovereign, voidling, ender");
+                Say("Bosses: inferno, frost, shadow, colossus, sovereign, voidling, ender, seraph, sentinel, stalker");
             }
             else if (verb == "gear")
             {
@@ -532,6 +645,11 @@ namespace MuckAscendant.Systems
                 else if (argument == "status") Say(ShipStatus());
                 else Say(ReadyShip());
             }
+            else if (verb == "sky") Say(ToSkyrealm());
+            else if (verb == "warden") Say(SpawnWarden());
+            else if (verb == "opchest") Say(SpawnOpChest());
+            else if (verb == "opup") Say(AddOpUp());
+            else if (verb == "shields") GiveShields();
             else if (verb == "sail") Say(SetSail());
             else if (verb == "kill") Say(KillBoss());
             else if (verb == "omen") Say(Omen());
@@ -545,6 +663,7 @@ namespace MuckAscendant.Systems
             {
                 Say("/" + Command + " [boss <name> | gear | day <n> | ascend | info]");
                 Say("/" + Command + " [ship [deck | status] | sail | kill | omen | save]");
+                Say("/" + Command + " [sky | warden | opchest | opup | shields]");
             }
         }
 

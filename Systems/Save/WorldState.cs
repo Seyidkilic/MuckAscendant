@@ -381,6 +381,9 @@ namespace MuckAscendant.Systems.Save
             // Bob (at sea or as Ender Bob) flies around the ship on its own schedule; a fight in progress is saved by
             // the post-game as "comes back at nightfall" instead of as a monster.
             if (mob is BobMob) return false;
+            // Creatures of the Skyrealm come back on their own when somebody goes there.
+            Bosses.EliteMob elite = Bosses.EliteMob.Find(mob.GetId());
+            if (elite != null && elite.Def != null && elite.Def.Skyborn) return false;
             return spawns.TryGetValue(mob.GetId(), out spawn);
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using MuckAscendant.Core;
+using MuckAscendant.Items;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -94,6 +95,12 @@ namespace MuckAscendant.Systems.Save
                     JsonObject stack = cell != null ? SaveKeys.WriteStack(cell.currentItem) : null;
                     if (stack != null) armor.Add(stack.Set("c", cell.transform.GetSiblingIndex()));
                 }
+            InventoryCell hand = inventory.leftHand;
+            if (hand != null && (inventory.allCells == null || System.Array.IndexOf(inventory.allCells, hand) < 0))
+            {
+                JsonObject shield = SaveKeys.WriteStack(hand.currentItem);
+                if (shield != null) record.Set("leftHand", shield);
+            }
             record.Set("cells", cells);
             record.Set("armor", armor);
         }
@@ -107,6 +114,7 @@ namespace MuckAscendant.Systems.Save
                 for (int id = 0; id < owned.Length; id++)
                     if (owned[id] > 0) powerups.Add(new JsonObject().Set("key", SaveKeys.PowerupKey(id)).Set("id", id).Set("n", owned[id]));
             record.Set("powerups", powerups);
+            record.Set("opConsumed", OpUps.CaptureConsumed());
         }
 
         /// <summary>The local player's powerup counts, or null before the powerup inventory has started.</summary>
@@ -162,6 +170,19 @@ namespace MuckAscendant.Systems.Save
             return counts;
         }
 
+        /// <summary>
+        /// Host: like <see cref="PowerupCounts"/>, plus the powerups consumed by OP-Ups. The host never removes those from
+        /// its own list, because their normal effect (armor from Danis Milk) stays.
+        /// </summary>
+        public static int[] HostPowerupCounts(JsonObject record)
+        {
+            int[] counts = PowerupCounts(record);
+            if (counts == null) return null;
+            int[] consumed = OpUps.ReadConsumed(record.Arr("opConsumed"), counts.Length);
+            for (int i = 0; i < counts.Length; i++) counts[i] = Mathf.Min(SaveKeys.MaxStack, counts[i] + consumed[i]);
+            return counts;
+        }
+
         // ---------------------------------------------------------------- apply (on the player's own machine)
 
         /// <summary>Puts a saved record on the local player. Anything unknown in the record is moved to its quarantine.</summary>
@@ -199,6 +220,13 @@ namespace MuckAscendant.Systems.Save
                     if (stack != null) inventory.allCells[index].currentItem = stack;
                 }
             foreach (InventoryCell cell in inventory.allCells) if (cell != null && !armorCells.Contains(cell)) cell.UpdateCell();
+
+            InventoryCell hand = inventory.leftHand;
+            if (hand != null && System.Array.IndexOf(inventory.allCells, hand) < 0)
+            {
+                hand.currentItem = record.Obj("leftHand") != null ? SaveKeys.ReadStack(record.Obj("leftHand")) : null;
+                hand.UpdateCell();
+            }
 
             if (inventory.armorCells != null && status != null)
             {
@@ -238,6 +266,8 @@ namespace MuckAscendant.Systems.Save
             int[] counts = PowerupCounts(record);
             if (counts == null) return;
             ownedPowerups(inventory) = counts;
+            OpUps.RestoreConsumed(record.Arr("opConsumed"));
+            OpUps.Convert();
 
             PowerupUI ui = PowerupUI.Instance;
             Dictionary<int, GameObject> icons = ui != null && powerupIcons != null ? powerupIcons(ui) : null;

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace MuckAscendant.UI
 {
     /// <summary>
-    /// Wide health bar of the raid bosses (Void Sovereign, Ender Bob) at the top of the screen: name and phase, a pale
+    /// Wide health bar of the raid bosses (Void Sovereign, Ender Bob, Sky Warden) at the top of the screen: name and phase, a pale
     /// trail showing recent damage, a marker at the next phase threshold and a pulse while the boss cannot be hurt.
     /// Replaces the game's own boss bar.
     /// </summary>
@@ -16,6 +16,7 @@ namespace MuckAscendant.UI
     {
         private const float Width = 860f, Height = 30f;
         private static readonly Color calm = new Color(0.62f, 0.22f, 1f), angry = new Color(1f, 0.16f, 0.36f), shielded = new Color(0.65f, 0.68f, 0.78f);
+        private static readonly Color heaven = new Color(1f, 0.76f, 0.26f);
         private static readonly Color abyss = new Color(0.10f, 0.78f, 0.72f);
 
         private CanvasGroup group;
@@ -76,7 +77,7 @@ namespace MuckAscendant.UI
 
         private void Update()
         {
-            EliteMob boss = RaidBoss.Current ?? EnderBob.Current;
+            EliteMob boss = RaidBoss.Current ?? EnderBob.Current ?? (WorldGen.Skyrealm.LocalPlayerInside ? WardenFight.Current : null);
             bool visible = boss != null && boss.Hitable != null;
             group.alpha = Mathf.MoveTowards(group.alpha, visible ? 1f : 0f, Time.unscaledDeltaTime * 2f);
             HideVanilla(visible);
@@ -88,7 +89,7 @@ namespace MuckAscendant.UI
                 return;
             }
 
-            int state = EnderShown ? 100 + (int)EnderBob.State : (int)RaidBoss.State;
+            int state = EnderShown ? 100 + (int)EnderBob.State : (int)(boss == RaidBoss.Current ? RaidBoss.State : WardenFight.State);
             if (state != shownState || boss != shownBoss) ShowState(boss, state);
 
             float value = Mathf.Clamp01(boss.Hitable.hp / (float)Mathf.Max(1, boss.Hitable.maxHp));
@@ -122,10 +123,11 @@ namespace MuckAscendant.UI
             }
             else
             {
-                RaidState raid = RaidBoss.State;
+                bool warden = boss.Def.Kind == ArchetypeKind.SkyWarden;
+                RaidState raid = warden ? WardenFight.State : RaidBoss.State;
                 enraged = raid == RaidState.Enraged;
-                color = enraged ? angry : calm;
-                threshold = enraged ? -1f : ModConfig.RaidBossEnrageThreshold.Value;
+                color = enraged ? angry : warden ? heaven : calm;
+                threshold = enraged ? -1f : warden ? 0.5f : ModConfig.RaidBossEnrageThreshold.Value;
                 phase.text = raid == RaidState.Transition ? "IMMUNE - GET AWAY!" : enraged ? "ENRAGED" : raid == RaidState.Intro ? "AWAKENING" : "PHASE 1";
             }
             title.text = boss.Def.Name.ToUpperInvariant();

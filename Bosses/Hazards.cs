@@ -23,7 +23,11 @@ namespace MuckAscendant.Bosses
         VoidWave = 10,
         VoidZone = 11,
         VoidShot = 12,
-        VoidStrike = 13
+        VoidStrike = 13,
+        SkyBolt = 14,
+        SkyStrike = 15,
+        SkyWave = 16,
+        SkyStorm = 17
     }
 
     /// <summary>
@@ -67,6 +71,8 @@ namespace MuckAscendant.Bosses
         private static readonly Color shadow = new Color(0.60f, 0.22f, 0.95f);
         private static readonly Color stone = new Color(1f, 0.50f, 0.32f);
         private static readonly Color rock = new Color(0.38f, 0.33f, 0.30f);
+        private static readonly Color heaven = new Color(0.45f, 0.85f, 1f);
+        private static readonly Color radiance = new Color(1f, 0.84f, 0.40f);
         private static readonly Color voidColor = new Color(0.78f, 0.25f, 1f);
 
         private static readonly Dictionary<HazardKind, Style> styles = new Dictionary<HazardKind, Style>
@@ -85,7 +91,19 @@ namespace MuckAscendant.Bosses
             { HazardKind.VoidZone, new Style { Shape = Shape.Pool, Color = voidColor, SlowFactor = 0.6f, SlowSeconds = 0.8f, HitSound = Sfx.Electric, Pitch = 0.6f } },
             { HazardKind.VoidShot, new Style { Shape = Shape.Shot, Color = voidColor, Knock = 4f, BallSize = 1.2f, WarnSound = Sfx.Magic, HitSound = Sfx.LaserHit } },
             { HazardKind.VoidStrike, new Style { Shape = Shape.Blast, Color = voidColor, Knock = 16f, Lift = 8f, WarnSound = Sfx.LaserCharge, HitSound = Sfx.Shatter, Pitch = 0.8f } },
+            { HazardKind.SkyBolt, new Style { Shape = Shape.Shot, Color = heaven, Knock = 5f, BallSize = 0.9f, WarnSound = Sfx.Magic, HitSound = Sfx.LaserHit, Pitch = 1.4f } },
+            { HazardKind.SkyStrike, new Style { Shape = Shape.Blast, Color = radiance, Knock = 9f, Lift = 7f, HitSound = Sfx.Electric, Pitch = 1.2f } },
+            { HazardKind.SkyWave, new Style { Shape = Shape.Wave, Color = heaven, Knock = 15f, Lift = 9f, WarnSound = Sfx.Whoosh, HitSound = Sfx.Whoosh, Pitch = 0.6f } },
+            { HazardKind.SkyStorm, new Style { Shape = Shape.Pool, Color = heaven, SlowFactor = 0.65f, SlowSeconds = 0.8f, HitSound = Sfx.Electric, Pitch = 1.3f } },
         };
+
+        // Inside a tower the ground is the floor below the point, not the island under the building.
+        private static Vector3 Snap(Vector3 center)
+        {
+            RaycastHit floor;
+            if (!WorldGen.Skyrealm.Contains(center)) return GameRefs.OnGround(center);
+            return Physics.Raycast(center + Vector3.up * 1.5f, Vector3.down, out floor, 14f, GameRefs.SolidMask, QueryTriggerInteraction.Ignore) ? floor.point : center;
+        }
 
         private static readonly List<Hazard> active = new List<Hazard>(32);
         private static Mesh ball;
@@ -128,19 +146,19 @@ namespace MuckAscendant.Bosses
         /// <summary>A circle on the ground that explodes after a delay.</summary>
         public static void Blast(HazardKind kind, Vector3 center, float radius, float delay, float damage)
         {
-            Send(kind, GameRefs.OnGround(center), Vector3.zero, radius, delay, damage);
+            Send(kind, Snap(center), Vector3.zero, radius, delay, damage);
         }
 
         /// <summary>Ground that hurts every half second while you stand on it.</summary>
         public static void Pool(HazardKind kind, Vector3 center, float radius, float seconds, float damagePerTick)
         {
-            Send(kind, GameRefs.OnGround(center), Vector3.zero, radius, seconds, damagePerTick);
+            Send(kind, Snap(center), Vector3.zero, radius, seconds, damagePerTick);
         }
 
         /// <summary>A ring that runs outwards along the ground. Jump over it.</summary>
         public static void Wave(HazardKind kind, Vector3 center, float radius, float charge, float speed, float damage)
         {
-            Send(kind, GameRefs.OnGround(center), new Vector3(speed, 0f, 0f), radius, charge, damage);
+            Send(kind, Snap(center), new Vector3(speed, 0f, 0f), radius, charge, damage);
         }
 
         public static void Shot(HazardKind kind, Vector3 origin, Vector3 velocity, float radius, float damage)
@@ -287,6 +305,11 @@ namespace MuckAscendant.Bosses
                 Vector3 side = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * hazard.Radius;
                 Vfx.Beam(center + Vector3.up * 0.6f - side, center + Vector3.up * 2.4f + side, style.Color, 0.9f, 0.25f);
                 Vfx.Burst(center + Vector3.up * 1.5f, style.Color, 10, 8f, 0.35f, 0.35f);
+            }
+            else if (hazard.Kind == HazardKind.SkyStrike)
+            {
+                Vfx.Beam(center + Vector3.up * 30f, center, style.Color, hazard.Radius * 0.7f, 0.35f);
+                Vfx.Burst(center + Vector3.up * 0.5f, style.Color, 16, 9f, 0.45f, 0.5f);
             }
             else if (hazard.Kind == HazardKind.IceSpike)
             {

@@ -49,6 +49,7 @@ namespace MuckAscendant.UI
             Cooldowns = Panel("Cooldowns", transform).gameObject.AddComponent<CooldownView>();
             Cooldowns.Build(this);
             Panel("BossBar", transform).gameObject.AddComponent<BossBarView>().Build(this);
+            Panel("OpUps", transform).gameObject.AddComponent<OpBarView>().Build(this);
         }
 
         private void Update()

@@ -41,7 +41,7 @@ namespace MuckAscendant.Systems
         public void Start(float seconds)
         {
             if (float.IsNaN(seconds) || float.IsInfinity(seconds)) seconds = 1f;
-            duration = Mathf.Clamp(seconds, 0.01f, 3600f);
+            duration = Mathf.Clamp(seconds * OpEffects.CooldownFactor, 0.01f, 3600f);
             readyAt = Time.time + duration;
         }
 

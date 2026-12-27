@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using HarmonyLib;
 using MuckAscendant.Core;
+using MuckAscendant.Items;
 using UnityEngine;
 
 namespace MuckAscendant.Systems.Save
@@ -188,6 +189,7 @@ namespace MuckAscendant.Systems.Save
             Log.Guard("Restore powerups", () => PlayerState.ApplyPowerups(document));
             Log.Guard("Restore vitals", () => PlayerState.ApplyVitals(document));
             Log.Guard("Sync restored powerups", SyncPowerupsWithHost);
+            if (document.Obj("skyrealm") != null) WorldGen.SkyPortal.RestoreProgress(document.Obj("skyrealm"));
 
             int items = Count(document.Arr("cells")) + Count(document.Arr("armor"));
             int powerups = 0;
@@ -214,7 +216,7 @@ namespace MuckAscendant.Systems.Save
             if (Session.IsHost)
             {
                 Player own = ModNet.PlayerOf(LocalClient.instance.myId);
-                if (own != null) own.powerups = (int[])counts.Clone();
+                if (own != null) own.powerups = (int[])(OpUps.Effective() ?? counts).Clone();
             }
             else SaveSession.PushSnapshot(true);
         }
@@ -248,6 +250,7 @@ namespace MuckAscendant.Systems.Save
             document.Set("maxHp", status.maxHp).Set("maxShield", status.maxShield);
             PlayerState.CaptureInventory(document, inventory);
             PlayerState.CapturePowerups(document);
+            document.Set("skyrealm", WorldGen.SkyPortal.CaptureProgress());
             AddNames(document, inventory);
             return document;
         }

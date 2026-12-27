@@ -23,6 +23,7 @@ namespace MuckAscendant.Bosses
         private float haste = 1f, speed = 1f;
         private Light glow;
         private Color auraColor;
+        private CustomBody body;
 
         public static IEnumerable<EliteMob> Living { get { return live.Values; } }
 
@@ -58,6 +59,8 @@ namespace MuckAscendant.Bosses
             foreach (HitboxDamage hitbox in GetComponentsInChildren<HitboxDamage>(true))
                 if (hitbox != null) hitbox.baseDamage = Mathf.RoundToInt(hitbox.baseDamage * damage);
 
+            if (def.Model != null) body = CustomBody.Prepare(mob, def);
+
             // The game's boss bar was filled in before the name changed, or not at all for ordinary monsters.
             BossUI bar = BossUI.Instance;
             if (bar == null || !def.IsMiniBoss) return;
@@ -71,7 +74,8 @@ namespace MuckAscendant.Bosses
             prepared = true;
             transform.localScale *= scale;
             Mob.multiplier = DamageMultiplier;      // used by the game for the damage of attack effects and projectiles
-            Vfx.Tint(gameObject, Def.Tint, Def.TintAmount, Def.Emission);      // after Start(): Guardians pick their material there
+            if (body != null) body.Attach();
+            else Vfx.Tint(gameObject, Def.Tint, Def.TintAmount, Def.Emission);      // after Start(): Guardians pick their material there
             SetHaste(Def.AnimationSpeed);
             SetSpeed(1f);
             glow = Vfx.AddGlow(transform, Vector3.up * 2.2f, Def.Tint, 14f * scale, 1.3f);
@@ -94,6 +98,7 @@ namespace MuckAscendant.Bosses
             if (elite == null || elite.Def == null) return false;
             if (elite.Def.Kind == ArchetypeKind.VoidSovereign) return RaidBoss.Immune;
             if (elite.Def.Kind == ArchetypeKind.EnderBob) return EnderBob.Immune;
+            if (elite.Def.Kind == ArchetypeKind.SkyWarden) return WardenFight.Immune;
             return false;
         }
 
@@ -113,7 +118,7 @@ namespace MuckAscendant.Bosses
             SetSpeed(1f);
             auraColor = color;
             if (glow != null) glow.color = color;
-            Vfx.Tint(gameObject, color, 0.5f, 0.6f);
+            if (body == null) Vfx.Tint(gameObject, color, 0.5f, 0.6f);
         }
 
         /// <summary>Host only: teleports the monster on every client.</summary>
@@ -166,12 +171,14 @@ namespace MuckAscendant.Bosses
             if (killed) return;
             killed = true;
             live.Remove(Mob.GetId());
+            if (body != null) body.Die();
             Vfx.Explosion(transform.position + Vector3.up, Def.Tint, 6f);
             Sfx.Play(Sfx.Shatter, transform.position, 1f, 0.8f, 110f);
             if (!LocalClient.serverOwner) return;
             EliteLoot.DropFor(this);
             if (Def.Kind == ArchetypeKind.VoidSovereign) RaidBoss.SetState(RaidState.Fallen, Mob.GetId(), transform.position);
             if (Def.Kind == ArchetypeKind.EnderBob) EnderBob.OnSlain(Mob.GetId(), transform.position);
+            if (Def.Kind == ArchetypeKind.SkyWarden) WardenFight.OnSlain(transform.position);
         }
 
         // Runs in the attacking player's own game, before the damage is sent to the host.
@@ -193,7 +200,7 @@ namespace MuckAscendant.Bosses
                     }
                     else if (elite.Def.PhysicalResist > 0f && !Combat.MagicHit)
                     {
-                        damage = Mathf.Max(1, Mathf.RoundToInt(damage * (1f - elite.Def.PhysicalResist)));
+                        damage = Mathf.Max(1, Mathf.RoundToInt(damage * (1f - elite.Def.PhysicalResist * (1f - (float)OpEffects.Penetration))));
                         if (elite.Def.PhysicalResist >= 0.2f) elite.Say("RESIST", elite.Def.Tint);
                     }
                 }

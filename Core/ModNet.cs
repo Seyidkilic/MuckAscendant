@@ -28,7 +28,21 @@ namespace MuckAscendant.Core
         PostGameState = 18,     // host -> players: Endless Ascendant Mode, ascension and voyage state (protocol 4)
         PostGameChoice = 19,    // player -> host: a choice made at the ship's wheel or after Bob has fallen
         RequestEnderBob = 20,   // player -> host: an Abyssal Horn was blown
-        EnderBobState = 21      // host -> players: Ender Bob encounter state
+        EnderBobState = 21,     // host -> players: Ender Bob encounter state
+        SyncDigest = 22,        // host -> players, every few seconds: count and hash of all mobs and drops (protocol 5)
+        SyncRequest = 23,       // player -> host: my world does not match the digest, send me the list
+        SyncEntities = 24,      // host -> that player: one piece of the full list of mobs and drops
+        SyncPing = 25,          // player -> host: latency probe on the reliable channel
+        SyncPong = 26,          // host -> that player: the answer
+        BlockState = 27,        // player -> host -> players: shield raised or lowered
+        Parry = 28,             // player -> host: a hit was parried, stun this mob
+        MobStun = 29,           // host -> players: a mob is stunned
+        OpChestSpawn = 30,      // host -> players: an OP-Up chest stands here
+        OpChestOpen = 31,       // player -> host: open this OP-Up chest (already paid for)
+        OpChestResult = 32,     // host -> players: the chest was opened, or the payment goes back
+        SkyState = 33,          // host -> players: portal, towers and Warden of the Skyrealm
+        SkyTravel = 34,         // player -> host: use the portal; host -> players: who travels where
+        SkySummon = 35          // player -> host: the Sky Warden's altar was used
     }
 
     /// <summary>
@@ -42,11 +56,13 @@ namespace MuckAscendant.Core
         /// 1 = 3.0.0 and the first 3.5.0 builds (no handshake). 2 = handshake, chest choice for every player, world resync.
         /// 3 = save and load: player snapshots, world and player restore.
         /// 4 = post-game: Endless Ascendant Mode, voyage choices and the Ender Bob encounter.
+        /// 5 = entity check and repair, shields, OP-Ups and the Skyrealm.
         /// </summary>
-        public const int Protocol = 4;
+        public const int Protocol = 5;
         public const int ChestChoiceProtocol = 2;
         public const int SaveProtocol = 3;
         public const int PostGameProtocol = 4;
+        public const int SkyrealmProtocol = 5;
 
         // The game's own packet ids end below 100 (ServerPackets 1-59, ClientPackets 1-34), so these never collide.
         public const int ToClientPacket = 9001;
@@ -86,6 +102,9 @@ namespace MuckAscendant.Core
         /// <summary>Messages dropped because they were malformed, out of range, too frequent or from a stranger.</summary>
         public static int Rejected { get; private set; }
 
+        /// <summary>Mod messages handled by this game since the match started, in both directions.</summary>
+        public static int Received { get; private set; }
+
         /// <summary>Messages whose handler threw. Should stay 0.</summary>
         public static int Failed { get; private set; }
 
@@ -97,7 +116,11 @@ namespace MuckAscendant.Core
             if (sendToClient == null || sendToServer == null) Log.Error("Networking: a game send method is missing, multiplayer features of this mod are limited.");
 
             OnHost(NetOp.Hello, ReceiveHello);
-            Session.Starting += () => helloSent = false;
+            Session.Starting += () =>
+            {
+                helloSent = false;
+                Received = 0;
+            };
             Session.Ended += () =>
             {
                 helloSent = false;
@@ -329,6 +352,7 @@ namespace MuckAscendant.Core
                 }
                 if (handlers == hostHandlers && !Accept(sender, op)) return;
                 handler(sender, packet);
+                Received++;
             }
             catch (NetFormatException e)
             {
@@ -383,6 +407,11 @@ namespace MuckAscendant.Core
                 case NetOp.RequestCharm: rate = 2f; burst = 4f; return;
                 case NetOp.SnapshotChunk: rate = 40f; burst = 80f; return;
                 case NetOp.PostGameChoice: rate = 2f; burst = 4f; return;
+                case NetOp.SyncPing: rate = 3f; burst = 6f; return;
+                case NetOp.SyncRequest: rate = 0.2f; burst = 2f; return;
+                case NetOp.BlockState: rate = 12f; burst = 24f; return;
+                case NetOp.Parry: rate = 8f; burst = 16f; return;
+                case NetOp.OpChestOpen: rate = 4f; burst = 8f; return;
                 default: rate = 1f; burst = 4f; return;
             }
         }

@@ -1,13 +1,13 @@
 # Muck Ascendant
 
-[![Version](https://img.shields.io/badge/version-4.1.1-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
+[![Version](https://img.shields.io/badge/version-5.0.0-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
 [![BepInEx](https://img.shields.io/badge/BepInEx-5.4.23.2-2f6fdf)](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 An end-game and boss overhaul for [Muck](https://store.steampowered.com/app/1625450/Muck/), built on BepInEx 5.
 Muck Ascendant adds a new alloy and armor tier, legendary tools and weapons, beacon-lit mini-boss shrines, a
-two-phase raid boss, a choice of powerups at every loot chest and an endless post-game with its own superboss,
-synchronized for every player in the lobby.
+two-phase raid boss, a choice of powerups at every loot chest, shields with a perfect parry, overpowered OP-Ups, a
+realm of floating islands and an endless post-game with its own superboss, synchronized for every player in the lobby.
 
 ## Features
 
@@ -27,6 +27,22 @@ synchronized for every player in the lobby.
   It enrages at half health and drops the Eclipse Blade.
 - **Astral tier:** mine fallen Astral Crystals from day 7 for stronger armor, weapons with right-click abilities,
   legendary charms and the Astral Omni-Tool.
+- **The Skyrealm:** slay any boss or mini-boss to wake the Ancient Portal, then walk through it alone or use a pillar to
+  take everybody nearby along. A main island and four satellites, linked by bridges and wind streams, hold three
+  guarded towers with a free OP-Up chest on every roof, Astral Crystals, three new monsters and the **Sky Warden**,
+  a two-phase boss called at the altar for 3 Sky Shards.
+- **Shields:** wear one in the left hand and hold right-click (or `BlockKey`, Left Alt) to block. A hit within 0.25 s of
+  raising the shield is a perfect parry: no damage, a stunned attacker and +35% attack speed for 3 seconds.
+
+  | Shield | Blocks | Parry stun | Recipe |
+  |---|---|---|---|
+  | Wooden Shield | 60% | 1.2 s | 20 Wood, 5 Iron bar (workbench) |
+  | Phasium Shield | 78% | 1.8 s | 8 Phasium Bar, Wooden Shield (anvil) |
+  | Celestial Shield | 95% | 2.5 s | Warden Core, 12 Sky Shard, 4 Astral Alloy, Phasium Shield (anvil) |
+
+- **OP-Ups:** 14 powerups far beyond the normal ones, such as OP Dracula with +800 max health per stack. They absorb the
+  normal powerups of their family, grow stronger with every stack and have their own gold and purple bar. Find them in
+  OP-Up chests, which cost 8 times a normal chest or one Celestial Key (8 Sky Shard, 2 Astral bars).
 - **Chest powerup choice:** every player who opens a loot chest picks one of three powerups.
 - **Progression scaling:** enemies and loot scale with elapsed days and the gear tier of the players.
 - **Endless Ascendant Mode:** the repaired ship's wheel offers a choice: set sail and face Bob, or stay on Muck. After
@@ -74,6 +90,7 @@ and [docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
   on every world save, every `ClientAutoSaveSeconds` (30 by default) and when you leave or quit.
 - **Automatic restore:** a few seconds after you spawn (`ClientRestoreDelaySeconds`, 3 by default) your progress for
   the active code is restored once per match, including max health and shield and the powerup bar.
+- **New in 5.0.0:** the shield in the left hand, OP-Ups with everything they absorbed, and Skyrealm progress are stored too.
 - **F8 panel:** every player can press F8 in a match to see the active code, type a code into the 6-character field
   and press **Apply Code**, or press **Save Now** to write their progress immediately.
 - Both settings are under `[10 - Saves]` in `MuckAscendant.cfg`.
@@ -89,11 +106,11 @@ and [docs/PATCH_NOTES_3.5.0.md](docs/PATCH_NOTES_3.5.0.md).
 
 **Multiplayer:** every player needs the same DLL version. Settings marked `[All]` must also match for everyone.
 
-### Upgrading from 4.0.0
+### Upgrading from 4.x
 
 Replace `MuckAscendant.dll` with the new one; settings and saves carry over. A 4.0.0 save gets a world code the first
-time it is loaded and keeps it from its next save on. Every player in the lobby should use 4.1.1, because the world
-code comes from the host.
+time it is loaded and keeps it from its next save on. **Every player in the lobby needs 5.0.0:** the mod protocol
+changed, and older versions do not know the new items, monsters and islands.
 
 ### Upgrading from 3.x
 
@@ -127,14 +144,15 @@ The result is `bin/Release/netstandard2.0/MuckAscendant.dll`.
 | Path | Contents |
 |---|---|
 | `Core/` | Plugin entry point, configuration, networking, logging and Harmony patch runner |
-| `Items/` | Item registry, legendary tools, Phasium and Astral sets, gems, charms, models and icons |
-| `Bosses/` | Mini-boss archetypes, shrines, hazards, encounters, the Void Sovereign raid boss and Ender Bob |
-| `Systems/` | Combat, weapon abilities, cooldowns, set bonuses, status effects, scaling, effects and debug tools |
+| `Items/` | Item registry, legendary tools, Phasium and Astral sets, shields, OP-Ups, gems, charms, models and icons |
+| `Bosses/` | Mini-boss archetypes, shrines, hazards, encounters, the Void Sovereign raid boss, Ender Bob, the creatures of the Skyrealm and the Sky Warden |
+| `Systems/` | Combat, shields, OP-Up effects, weapon abilities, cooldowns, set bonuses, status effects, scaling, effects and debug tools |
 | `Systems/Save/` | Save files, world and player state, save transfer and the save and restore flow |
 | `Systems/PostGame/` | Endless Ascendant Mode, the ship's wheel choice, the end of a voyage and the return to Muck |
 | `UI/` | HUD, boss bar, cooldown view, floating text, powerup and voyage choice windows, Continue screen and save buttons |
-| `WorldGen/` | Astral Crystal ore and world structure generation |
-| `Assets/` | `ascendantbundle`, the Unity asset bundle embedded in the DLL |
+| `WorldGen/` | Astral Crystal ore, OP-Up chests, the Ancient Portal and the Skyrealm |
+| `Assets/` | `ascendantbundle` and `skyrealmbundle`, the Unity asset bundles embedded in the DLL |
+| `Art/` | Blender and Unity scripts that build `skyrealmbundle` |
 | `docs/` | Reference documentation and release notes |
 
 ## License

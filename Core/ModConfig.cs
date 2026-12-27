@@ -73,6 +73,10 @@ namespace MuckAscendant.Core
         // Debug
         public static ConfigEntry<bool> DebugToolsEnabled;
         public static ConfigEntry<KeyCode> DebugKey;
+        public static ConfigEntry<KeyCode> BlockKey;
+        public static ConfigEntry<float> ParryWindow;
+        public static ConfigEntry<int> OpChests;
+        public static ConfigEntry<float> OpChestDailyChance, OpChestPriceFactor;
 
         private static ConfigFile file;
 
@@ -177,6 +181,15 @@ namespace MuckAscendant.Core
             SurgeDuration = Bind(gear, "AstralSurgeDuration", 3f, "Astral set bonus: seconds the speed surge lasts.", 0f, 60f);
             PhoenixCooldown = Bind(gear, "PhoenixEmberCooldown", 180f, "Seconds before the Phoenix Ember charm can save you again (each extra stack shortens it by 15%).", 5f, 3600f);
             WyrmfangCooldown = Bind(gear, "WyrmfangCooldown", 9f, "Seconds between Wyrmfang Tidebreaker casts (right click).", 0.5f, 120f);
+
+            const string opups = "14 - OP-Ups";
+            OpChests = Bind(opups, "IslandChests", 3, "[Host] OP-Up chests on the island at the start of a match.", 0, 12);
+            OpChestDailyChance = Bind(opups, "DailyChestChance", 0.4f, "[Host] Chance every morning that another OP-Up chest appears, up to twice the starting number.", 0f, 1f);
+            OpChestPriceFactor = Bind(opups, "PriceFactor", 8f, "[Host] Price of an OP-Up chest compared with a normal chest of the same day.", 5f, 10f);
+
+            const string shields = "13 - Shields";
+            BlockKey = file.Bind(shields, "BlockKey", KeyCode.LeftAlt, "Key that raises the shield whatever is in hand. Right-click also does, unless the held item uses it (weapon abilities, consumables, building).");
+            ParryWindow = Bind(shields, "ParryWindow", 0.25f, "Seconds after raising the shield in which a hit is parried perfectly.", 0.05f, 1f);
 
             const string look = "8 - Audio and Visuals";
             ShowCooldownHud = Bind(look, "ShowCooldownHud", true, "Show the ability cooldown indicator at the bottom centre of the screen.");

@@ -33,6 +33,12 @@ namespace MuckAscendant.Systems
 
         private static bool Holds(InventoryItem item) { return item != null && HeldId == item.id; }
 
+        /// <summary>The item in hand is used up with right-click.</summary>
+        public static bool HoldsConsumable
+        {
+            get { return Holds(AstralContent.VoidHeart) || Holds(AstralContent.VoidSigil) || Holds(EnderContent.AbyssalHorn); }
+        }
+
         /// <summary>The ability belonging to the item in hand, or null.</summary>
         public static Cooldown HeldCooldown
         {

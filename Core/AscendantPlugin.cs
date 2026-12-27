@@ -21,7 +21,7 @@ namespace MuckAscendant.Core
     {
         public const string Guid = "com.seyidkilic.muckascendant";
         public const string Name = "Muck Ascendant";
-        public const string Version = "4.1.1";
+        public const string Version = "5.0.0";
 
         /// <summary>GUID used up to 3.5.0.</summary>
         public const string LegacyGuid = "com.kyzanaa.muckkatana";
@@ -33,6 +33,8 @@ namespace MuckAscendant.Core
             Log.Guard("Model bundle", BundleLoader.Load);
             Log.Guard("Networking", ModNet.Init);
             Session.Init();
+            PacketGuard.Init();
+            EntitySync.Init();
 
             // Registration order defines item ids. Never insert in the middle, only append.
             ItemRegistry.AddModule("Legendary tools", LegendaryTools.Register);
@@ -41,6 +43,7 @@ namespace MuckAscendant.Core
             ItemRegistry.AddModule("Phasium", PhasiumSet.Register);
             ItemRegistry.AddModule("Astral tier", AstralContent.Register);
             ItemRegistry.AddModule("Post-game", EnderContent.Register);
+            ItemRegistry.AddModule("Skyrealm", SkyContent.Register);
 
             StructureBoost.Init();
             ArmorSlotFix.Init();
@@ -58,6 +61,13 @@ namespace MuckAscendant.Core
             Combat.Init();
             PlayerFx.Init();
             WeaponAbilities.Init();
+            Shields.Init();
+            OpUps.Init();
+            OpChests.Init();
+            Skyrealm.Init();
+            SkyPortal.Init();
+            SkyDirector.Init();
+            WardenFight.Init();
             SaveTransfer.Init();
             WorldState.Init();
             SaveSession.Init();
@@ -90,6 +100,7 @@ namespace MuckAscendant.Core
             host.AddComponent<ChestChoices>();
             host.AddComponent<EncounterDirector>();
             host.AddComponent<ModNetDriver>();
+            host.AddComponent<EntitySync>();
             host.AddComponent<SaveSession>();
             host.AddComponent<ClientSaves>();
             host.AddComponent<SaveMenu>();
@@ -98,6 +109,15 @@ namespace MuckAscendant.Core
             host.AddComponent<EndlessMode>();
             host.AddComponent<Voyage>();
             host.AddComponent<EnderBob>();
+            host.AddComponent<Shields>();
+            host.AddComponent<OpEffects>();
+            host.AddComponent<OpChests>();
+            host.AddComponent<Skyrealm>();
+            host.AddComponent<SkyAtmosphere>();
+            host.AddComponent<SkyPortal>();
+            host.AddComponent<SkyDirector>();
+            host.AddComponent<WardenFight>();
+            host.AddComponent<ShieldVisuals>();
         }
     }
 }

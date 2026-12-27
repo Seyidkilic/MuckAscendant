@@ -15,7 +15,11 @@ namespace MuckAscendant.Bosses
         AncientColossus = 3,
         VoidSovereign = 4,
         Voidling = 5,
-        EnderBob = 6
+        EnderBob = 6,
+        SkySeraph = 7,
+        TowerSentinel = 8,
+        CrystalStalker = 9,
+        SkyWarden = 10
     }
 
     public sealed class ArchetypeDef
@@ -38,6 +42,11 @@ namespace MuckAscendant.Bosses
         public Func<InventoryItem> Gem;
         public Func<Powerup> Charm;        // null = any charm
         public EliteDrop[] Drops = new EliteDrop[0];
+        /// <summary>Model of the Skyrealm bundle worn over the base monster's body, or null for a tinted base monster.</summary>
+        public string Model;
+        public float ModelScale = 1f;
+        /// <summary>Lives in the Skyrealm: never chosen as a mini-boss, keeps out of the island's enemy count.</summary>
+        public bool Skyborn;
         /// <summary>Finds the base monster when it is not looked up by <see cref="MobName"/> (Bob comes from the ship).</summary>
         public Func<MobType> MobSource;
 
@@ -120,6 +129,34 @@ namespace MuckAscendant.Bosses
                 Tint = new Color(0.10f, 0.78f, 0.72f), TintAmount = 0.55f, Emission = 0.45f, ChatColor = "#1fb8a8",
                 IsMiniBoss = false,
                 Drops = new[] { new EliteDrop("Coin", 300, 500) }
+            },
+            new ArchetypeDef
+            {
+                Kind = ArchetypeKind.SkySeraph, Name = "Sky Seraph", Warning = "",
+                MobName = "Goblin", Tint = new Color(0.55f, 0.92f, 1f), ChatColor = "#8fe9ff", Model = "sky_seraph", Skyborn = true,
+                Health = 2.6f, Scale = 1.1f, Speed = 1.35f, IsMiniBoss = false,
+                Drops = new[] { new EliteDrop("Sky Shard", 1, 2, 0.75f), new EliteDrop("Coin", 15, 30), new EliteDrop("Astral Crystal", 1, 1, 0.2f) }
+            },
+            new ArchetypeDef
+            {
+                Kind = ArchetypeKind.TowerSentinel, Name = "Tower Sentinel", Warning = "",
+                MobName = "Goblin", Tint = new Color(1f, 0.76f, 0.28f), ChatColor = "#ffc247", Model = "tower_sentinel", Skyborn = true,
+                Health = 6.5f, Scale = 1.45f, Speed = 0.85f, PhysicalResist = 0.25f, AnimationSpeed = 0.85f, IsMiniBoss = false,
+                Drops = new[] { new EliteDrop("Sky Shard", 2, 4), new EliteDrop("Coin", 40, 80), new EliteDrop("Obamium bar", 1, 2, 0.4f) }
+            },
+            new ArchetypeDef
+            {
+                Kind = ArchetypeKind.CrystalStalker, Name = "Crystal Stalker", Warning = "",
+                MobName = "Goblin", Tint = new Color(0.78f, 0.36f, 1f), ChatColor = "#c77dff", Model = "crystal_stalker", Skyborn = true,
+                Health = 1.9f, Scale = 1f, Speed = 2.1f, AnimationSpeed = 1.4f, IsMiniBoss = false,
+                Drops = new[] { new EliteDrop("Sky Shard", 1, 2, 0.6f), new EliteDrop("Voidium Shard", 1, 1, 0.3f), new EliteDrop("Coin", 10, 25) }
+            },
+            new ArchetypeDef
+            {
+                Kind = ArchetypeKind.SkyWarden, Name = "Sky Warden", Warning = "Keeper of the high towers",
+                MobName = "Guardian", Tint = new Color(1f, 0.84f, 0.36f), ChatColor = "#ffd76a", Model = "sky_warden", Skyborn = true,
+                Health = 7f, Scale = 1.3f, Speed = 1.15f, PhysicalResist = 0.1f, IsMiniBoss = false,
+                Drops = new[] { new EliteDrop("Coin", 300, 450) }
             },
         };
 

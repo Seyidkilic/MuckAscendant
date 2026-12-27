@@ -1,5 +1,30 @@
 # Changelog
 
+## v5.0.0 - Skyrealm & OP-Up Expansion
+
+**Every player in the lobby needs v5.0.0.** The mod protocol is now 5. Settings and saves from 4.x carry over.
+
+Multiplayer:
+
+- Fixed the causes of players drifting apart: one unreadable packet no longer holds up the ones behind it, updates for
+  monsters that have not arrived yet are skipped, position corrections work in every direction, drops get the same id
+  for everybody, and duplicate ids no longer leave ghost monsters or ghost items.
+- The host compares its monsters and drops with every player's and repairs differences automatically.
+- F8 panel: new "Multiplayer Sync Test" tab with latency, entity counts, repairs and a "Repair now" button.
+- Monsters whose target left the match no longer raise an error every frame.
+
+New:
+
+- The Skyrealm: Ancient Portal, five floating islands, bridges, wind streams, three guarded towers, three new monsters.
+- The Sky Warden, a two-phase boss called at the altar for 3 Sky Shards.
+- Shields: Wooden, Phasium and Celestial, with blocking, stamina cost and a perfect parry.
+- 14 OP-Ups with their own chests, key, scaling and HUD bar.
+- New models and animations for all of the above.
+- Local `XXX000` progress and world saves include the shield, OP-Ups and Skyrealm progress.
+- Settings sections `13 - Shields` and `14 - OP-Ups`.
+- Host test tools (F8 and `/ascendant_debug`): Spawn OP Chest, Give All Shields, Teleport to Skyrealm, Spawn Sky Boss,
+  Add Random OP-Up.
+
 ## v4.1.1
 
 - Updated the release icon (`icon.png`) that shipped with v4.1.0; it is now the new 256x256 Muck Ascendant icon.

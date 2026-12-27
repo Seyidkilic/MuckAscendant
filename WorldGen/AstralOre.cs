@@ -130,7 +130,8 @@ namespace MuckAscendant.WorldGen
         {
             int count = 0;
             if (ResourceManager.Instance == null) return 0;
-            for (int id = FirstId; id < nextId; id++) if (ResourceManager.Instance.list.ContainsKey(id)) count++;
+            // Counted from the world and not from the id counter, which only the host advances.
+            foreach (KeyValuePair<int, GameObject> entry in ResourceManager.Instance.list) if (entry.Key >= FirstId && entry.Key < MaxId && entry.Value != null) count++;
             return count;
         }
 
@@ -282,7 +283,7 @@ namespace MuckAscendant.WorldGen
             for (int i = 0; i < count; i++)
             {
                 // Every other crystal comes down within reach of a player, the rest anywhere on the island.
-                PlayerManager player = GameRefs.RandomLivingPlayer();
+                PlayerManager player = Skyrealm.RandomIslander();
                 Vector3 center = i % 2 == 0 && player != null ? player.transform.position : Vector3.zero;
                 Vector3 spot;
                 if (!GameRefs.TryFindSpawnPoint(center, i % 2 == 0 ? 60f : 0f, i % 2 == 0 ? 260f : 1200f, out spot)) continue;

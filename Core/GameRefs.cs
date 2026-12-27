@@ -45,7 +45,8 @@ namespace MuckAscendant.Core
         public static bool GroundAt(Vector3 position, out Vector3 point, out Vector3 normal)
         {
             RaycastHit hit;
-            if (Physics.Raycast(new Vector3(position.x, TerrainCeiling, position.z), Vector3.down, out hit, TerrainCeiling * 2f, GroundMask, QueryTriggerInteraction.Ignore))
+            float ceiling = WorldGen.Skyrealm.Contains(position) ? WorldGen.Skyrealm.Ceiling : TerrainCeiling;
+            if (Physics.Raycast(new Vector3(position.x, ceiling, position.z), Vector3.down, out hit, TerrainCeiling * 2f, GroundMask, QueryTriggerInteraction.Ignore))
             {
                 point = hit.point;
                 normal = hit.normal;

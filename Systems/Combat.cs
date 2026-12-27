@@ -40,8 +40,8 @@ namespace MuckAscendant.Systems
         {
             if (mob == null || mob.hp <= 0 || PowerupInventory.Instance == null) return 0;
             bool crit = Random.value < PowerupInventory.Instance.GetCritChance();
-            float damage = baseDamage * ModConfig.AbilityDamageMultiplier.Value * Strength * Random.Range(0.9f, 1.1f) * (crit ? 2f : 1f);
-            int amount = Mathf.Max(1, Mathf.RoundToInt(damage));
+            double damage = (double)baseDamage * ModConfig.AbilityDamageMultiplier.Value * Strength * Random.Range(0.9f, 1.1f) * (crit ? 2.0 * OpEffects.CritDamage : 1.0);
+            int amount = (int)System.Math.Max(1.0, System.Math.Min(OpEffects.MaxHit, damage));
             Strike(mob, amount, crit ? HitEffect.Crit : look);
             float lifesteal = PowerupInventory.Instance.GetLifestealMultiplier();
             if (lifesteal > 0f && PlayerStatus.Instance != null) PlayerStatus.Instance.Heal(Mathf.CeilToInt(amount * lifesteal * 0.5f));
@@ -54,6 +54,41 @@ namespace MuckAscendant.Systems
             GameRefs.CollectMobs(center, radius, areaTargets);
             for (int i = 0; i < areaTargets.Count; i++) Deal(areaTargets[i], baseDamage, look);
             return areaTargets.Count;
+        }
+
+        private static readonly List<HitableMob> lightningTargets = new List<HitableMob>(32);
+
+        /// <summary>Lightning that jumps from a struck enemy to the nearest others. Hits without critical or chain effects.</summary>
+        public static void Chain(HitableMob from, int damage, int jumps)
+        {
+            var struck = new List<HitableMob> { from };
+            HitableMob current = from;
+            for (int i = 0; i < jumps; i++)
+            {
+                HitableMob next = null;
+                float best = float.MaxValue;
+                GameRefs.CollectMobs(current.transform.position, 14f, lightningTargets);
+                foreach (HitableMob other in lightningTargets)
+                {
+                    float sqr = (other.transform.position - current.transform.position).sqrMagnitude;
+                    if (struck.Contains(other) || sqr >= best) continue;
+                    best = sqr;
+                    next = other;
+                }
+                // Alone, the enemy is struck once itself.
+                if (next == null && i > 0) return;
+                Vector3 start = GameRefs.BodyCenter(current);
+                if (next == null)
+                {
+                    next = from;
+                    start += Vector3.up * 12f;
+                }
+                PlayerFx.Play(PlayerFxKind.Lightning, start, GameRefs.BodyCenter(next));
+                Strike(next, damage, HitEffect.Electro);
+                if (next == from) return;
+                struck.Add(next);
+                current = next;
+            }
         }
 
         private static void Strike(HitableMob mob, int damage, HitEffect look)
@@ -126,7 +161,7 @@ namespace MuckAscendant.Systems
         [HarmonyPatch(typeof(PlayerStatus), "HandleDamage")]
         private static class PlayerDamagePatch
         {
-            private static bool Prefix(PlayerStatus __instance, ref int damageTaken, int damageType)
+            private static bool Prefix(PlayerStatus __instance, ref int damageTaken, int damageType, int damageFromPlayer)
             {
                 // On any failure the hit is handled by the game as usual: never lose or double a hit.
                 int original = damageTaken;
@@ -141,6 +176,10 @@ namespace MuckAscendant.Systems
                             FloatingText.Show(InFrontOfPlayer(), "IMMUNE", Color.white, 0.8f);
                             return false;
                         }
+                        // The player's own id stands for monsters; those hits were judged before they were sent.
+                        if (damageFromPlayer >= 0 && LocalClient.instance != null && damageFromPlayer != LocalClient.instance.myId)
+                            damageTaken = Shields.JudgePlayerHit(damageTaken, damageFromPlayer);
+                        if (damageTaken <= 0) return false;
                         damageTaken = SetBonuses.Absorb(damageTaken);
                         if (damageTaken <= 0) return false;
                     }
