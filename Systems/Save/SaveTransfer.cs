@@ -117,8 +117,9 @@ namespace MuckAscendant.Systems.Save
         {
             int transfer = NetRead.Int(packet, 1, int.MaxValue, "transfer");
             var kind = NetRead.Enum<TransferKind>(packet, "kind");
-            int count = NetRead.Int(packet, 1, MaxChunks, "chunk count");
-            int index = NetRead.Int(packet, 0, count - 1, "chunk");
+            // Same order as WriteChunk: the chunk's number, then how many there are.
+            int index = NetRead.Int(packet, 0, MaxChunks - 1, "chunk");
+            int count = NetRead.Int(packet, index + 1, MaxChunks, "chunk count");
             int length = NetRead.Int(packet, 0, ChunkSize, "chunk length");
             if (!NetRead.Has(packet, length)) throw new NetFormatException("chunk is shorter than announced");
             byte[] part = packet.ReadBytes(length);

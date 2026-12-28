@@ -21,7 +21,7 @@ namespace MuckAscendant.Core
     {
         public const string Guid = "com.seyidkilic.muckascendant";
         public const string Name = "Muck Ascendant";
-        public const string Version = "5.0.0";
+        public const string Version = "5.0.1";
 
         /// <summary>GUID used up to 3.5.0.</summary>
         public const string LegacyGuid = "com.kyzanaa.muckkatana";
@@ -33,6 +33,7 @@ namespace MuckAscendant.Core
             Log.Guard("Model bundle", BundleLoader.Load);
             Log.Guard("Networking", ModNet.Init);
             Session.Init();
+            ItemManagerRepair.Init();
             PacketGuard.Init();
             EntitySync.Init();
 

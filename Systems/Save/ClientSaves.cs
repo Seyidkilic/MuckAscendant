@@ -44,6 +44,9 @@ namespace MuckAscendant.Systems.Save
 
         public static bool Restored { get { return restoreDone; } }
 
+        /// <summary>This match, the items and powerups of the local progress file were put on the player.</summary>
+        public static bool RestoredFromFile { get; private set; }
+
         public static string Folder
         {
             get { return Path.Combine(Path.Combine(BepInEx.Paths.ConfigPath, "MuckAscendant"), "ClientSaves"); }
@@ -70,7 +73,7 @@ namespace MuckAscendant.Systems.Save
         private static void ResetMatch()
         {
             if (Instance != null) Instance.StopAllCoroutines();
-            restoreDone = restoring = false;
+            restoreDone = restoring = RestoredFromFile = false;
             restoredCode = lockedCode = null;
             pending = null;
             inGameSince = -1f;
@@ -188,6 +191,7 @@ namespace MuckAscendant.Systems.Save
             Log.Guard("Restore inventory", () => PlayerState.ApplyInventory(document));
             Log.Guard("Restore powerups", () => PlayerState.ApplyPowerups(document));
             Log.Guard("Restore vitals", () => PlayerState.ApplyVitals(document));
+            RestoredFromFile = true;
             Log.Guard("Sync restored powerups", SyncPowerupsWithHost);
             if (document.Obj("skyrealm") != null) WorldGen.SkyPortal.RestoreProgress(document.Obj("skyrealm"));
 

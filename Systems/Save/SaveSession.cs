@@ -80,7 +80,7 @@ namespace MuckAscendant.Systems.Save
 
         // player side
         private static bool resumedMatch;       // the lobby announced a loaded save
-        private static bool hostSupportsSaves;  // the host's lobby announced protocol 3 or newer
+        private static bool hostSupportsSaves;  // the lobby data or a save message from the host says so
         private static bool localReady;         // own state restored (or nothing to restore): snapshots may be sent
         private static bool clientRestoring;
         private static float clientRestoreDeadline = -1f;
@@ -367,11 +367,15 @@ namespace MuckAscendant.Systems.Save
             }
 
             SaveTransfer.SendToPlayer(client, TransferKind.WorldSync, Json.Write(WorldState.CaptureSync(phase == Phase.Done), false));
-            JsonObject restore = entry.Fresh ? new JsonObject().Set("fresh", true) : entry.Record;
+            // A record without an inventory was written when the player's state never reached the host. Sending it would
+            // empty the player's inventory, so they are treated like a new player and keep what they have.
+            bool unknown = entry.Fresh || !PlayerState.HasInventory(entry.Record);
+            if (unknown && !entry.Fresh) Log.Warn("The save holds no items for " + entry.Player.username + "; their own progress file is used.");
+            JsonObject restore = unknown ? new JsonObject().Set("fresh", true) : entry.Record;
             SaveTransfer.SendToPlayer(client, TransferKind.PlayerRestore, Json.Write(restore, false));
             if (!entry.Fresh)
             {
-                int[] counts = PlayerState.HostPowerupCounts(entry.Record);
+                int[] counts = unknown ? null : PlayerState.HostPowerupCounts(entry.Record);
                 if (counts != null) entry.Player.powerups = counts;
                 PlayerState.ApplyStats(entry.Player, entry.Record.Obj("stats"));
                 QueueOwed(entry);
@@ -518,6 +522,7 @@ namespace MuckAscendant.Systems.Save
             float grace = NetRead.Float(packet, 0f, 30f, "grace");
             graceUntil = Time.unscaledTime + grace;
             if (Session.IsHost) return;
+            hostSupportsSaves = true;
             clientRestoring = false;
             localReady = true;
             if (state == RestoreFailed) Banners.Local("Save Not Restored", "The host could not restore the saved world.", new Color(1f, 0.35f, 0.3f), 6f);
@@ -527,6 +532,7 @@ namespace MuckAscendant.Systems.Save
         private static void ReceivedByPlayer(TransferKind kind, string text)
         {
             if (Session.IsHost) return;
+            hostSupportsSaves = true;
             JsonObject document = Json.ParseObject(text);
             switch (kind)
             {
@@ -536,7 +542,8 @@ namespace MuckAscendant.Systems.Save
                     else WorldState.ApplySyncContents(document);
                     break;
                 case TransferKind.PlayerRestore:
-                    if (!document.Bool("fresh", false)) PlayerState.ApplyLocal(document);
+                    // The player's own file is newer than the host's save: if it was applied already, its items stay.
+                    if (!document.Bool("fresh", false) && PlayerState.HasInventory(document)) PlayerState.ApplyLocal(document, !ClientSaves.RestoredFromFile);
                     localReady = true;
                     break;
                 case TransferKind.MobHealth:
@@ -557,7 +564,10 @@ namespace MuckAscendant.Systems.Save
         private static void ReceiveSnapshotRequest(int sender, Packet packet)
         {
             NetRead.Int(packet, 0, int.MaxValue, "request");
-            if (Session.IsHost || !localReady || !Session.InGame) return;
+            if (Session.IsHost) return;
+            // The request itself proves that the host saves, even when Steam's lobby data could not be read.
+            hostSupportsSaves = true;
+            if (!localReady || !Session.InGame) return;
             PushSnapshot();
             ClientSaves.OnWorldSaved();
         }

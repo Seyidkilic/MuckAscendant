@@ -1,6 +1,6 @@
 {
   "name": "MuckAscendant",
-  "version_number": "5.0.0",
+  "version_number": "5.0.1",
   "website_url": "https://github.com/Seyidkilic/MuckAscendant",
   "description": "End-game expansion for Muck: the Skyrealm and its Sky Warden, shields with perfect parry, 14 OP-Ups, repaired multiplayer sync, world-code saves, Endless Ascendant Mode and custom cosmic gear.",
   "dependencies": ["BepInEx-BepInExPack_Muck-5.4.1101"]

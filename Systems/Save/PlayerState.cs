@@ -185,14 +185,23 @@ namespace MuckAscendant.Systems.Save
 
         // ---------------------------------------------------------------- apply (on the player's own machine)
 
-        /// <summary>Puts a saved record on the local player. Anything unknown in the record is moved to its quarantine.</summary>
-        public static void ApplyLocal(JsonObject record)
+        /// <summary>False for a record that was created on the host without ever receiving the player's own state.</summary>
+        public static bool HasInventory(JsonObject record) { return record != null && record.Arr("cells") != null; }
+
+        /// <summary>
+        /// Puts a saved record on the local player. Without <paramref name="belongings"/> the items, powerups and health
+        /// stay as they are and only recipes, position and ability timers are taken over.
+        /// </summary>
+        public static void ApplyLocal(JsonObject record, bool belongings = true)
         {
             if (record == null || !Session.InGame) return;
-            Log.Guard("Restore inventory", () => ApplyInventory(record));
-            Log.Guard("Restore powerups", () => ApplyPowerups(record));
+            if (belongings)
+            {
+                Log.Guard("Restore inventory", () => ApplyInventory(record));
+                Log.Guard("Restore powerups", () => ApplyPowerups(record));
+            }
             Log.Guard("Restore recipes", () => ApplyUnlocks(record.Obj("unlocks")));
-            Log.Guard("Restore vitals", () => ApplyVitals(record));
+            if (belongings) Log.Guard("Restore vitals", () => ApplyVitals(record));
             Log.Guard("Restore position", () => ApplyPosition(record));
             Log.Guard("Restore ability timers", () => ApplyCooldowns(record.Obj("cooldowns")));
         }

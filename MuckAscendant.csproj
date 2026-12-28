@@ -10,7 +10,7 @@
     <Copyright>Copyright (c) 2026 Kyzanaa</Copyright>
     <RepositoryUrl>https://github.com/Seyidkilic/MuckAscendant</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <Version>5.0.0</Version>
+    <Version>5.0.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <!-- Keep local folder paths (user name, checkout folder) out of the DLL and its debug info. -->

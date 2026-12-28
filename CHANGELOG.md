@@ -1,5 +1,17 @@
 # Changelog
 
+## v5.0.1 - Multiplayer saves
+
+Every player in the lobby should update. The mod protocol is unchanged at 5, and existing saves keep working.
+
+- Fixed the items, armor and powerups of friends missing from the host's world save. The host rejected every inventory it
+  received from another player, so only their position and statistics were stored.
+- Fixed "Continue" not giving friends their belongings back. The restore message was rejected in the same way.
+- Fixed saves and restores going wrong from the second match on without restarting the game. After returning to the menu
+  the item table was treated as missing: saved items were set aside as unknown and local progress was not written.
+- An old save without a friend's items no longer empties that friend's inventory; their local progress is used instead.
+- World saves no longer depend on Steam delivering the lobby data in time.
+
 ## v5.0.0 - Skyrealm & OP-Up Expansion
 
 **Every player in the lobby needs v5.0.0.** The mod protocol is now 5. Settings and saves from 4.x carry over.

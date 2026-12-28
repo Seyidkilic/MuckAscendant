@@ -1,6 +1,6 @@
 # Muck Ascendant
 
-[![Version](https://img.shields.io/badge/version-5.0.0-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
+[![Version](https://img.shields.io/badge/version-5.0.1-8a5cf6)](https://github.com/Seyidkilic/MuckAscendant/releases)
 [![BepInEx](https://img.shields.io/badge/BepInEx-5.4.23.2-2f6fdf)](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
