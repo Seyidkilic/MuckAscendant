@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.0.2 - Icon
+
+- The package icon shows the current version. The gameplay is the same as in 5.0.1, and both versions can play together.
+
 ## v5.0.1 - Multiplayer saves
 
 Every player in the lobby should update. The mod protocol is unchanged at 5, and existing saves keep working.
